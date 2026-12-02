@@ -458,11 +458,14 @@ export function AppShell({
     user?.avatar && failedAvatarUrl !== user.avatar
   );
 
+  const matchesRoutePrefix = (path: string, prefix: string) =>
+    path === prefix || path.startsWith(`${prefix}/`);
+
   const isNavActive = (item: NavItem) => {
     if (item.href === "/") return pathname === "/";
     return (
       pathname === item.href ||
-      (item.matchPrefix?.some((p) => pathname.startsWith(p)) ?? false)
+        (item.matchPrefix?.some((p) => matchesRoutePrefix(pathname, p)) ?? false)
     );
   };
 
@@ -479,16 +482,19 @@ export function AppShell({
     );
   }
 
+  const isBarangActive = matchesRoutePrefix(pathname, "/barang");
+  const isOpnameActive = matchesRoutePrefix(pathname, "/stok-opname");
+
   const isTransaksiActive =
-    pathname.startsWith("/barang-masuk") ||
-    pathname.startsWith("/barang-keluar") ||
-    pathname.startsWith("/riwayat-stok");
+  matchesRoutePrefix(pathname, "/barang-masuk") ||
+    matchesRoutePrefix(pathname, "/barang-keluar") ||
+    matchesRoutePrefix(pathname, "/riwayat-stok");
 
   const isLainnyaActive =
-    pathname.startsWith("/kategori") ||
-    pathname.startsWith("/satuan") ||
-    pathname.startsWith("/backup") ||
-    pathname.startsWith("/pengaturan");
+  matchesRoutePrefix(pathname, "/kategori") ||
+    matchesRoutePrefix(pathname, "/satuan") ||
+    matchesRoutePrefix(pathname, "/backup") ||
+    matchesRoutePrefix(pathname, "/pengaturan");
 
   return (
     <div className="min-h-dvh bg-[#F4F7FC] lg:grid lg:grid-cols-[260px_1fr]">
@@ -512,8 +518,8 @@ export function AppShell({
                       href={item.href}
                       aria-current={active ? "page" : undefined}
                       className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors ${active
-                          ? "bg-[#EEF4FF] font-semibold text-[#1562D8]"
-                          : "text-slate-600 hover:bg-slate-50 hover:text-slate-900"
+                        ? "bg-[#EEF4FF] font-semibold text-[#1562D8]"
+                        : "text-slate-600 hover:bg-slate-50 hover:text-slate-900"
                         }`}
                     >
                       <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -555,11 +561,10 @@ export function AppShell({
                 commandfor: userMenuId,
                 command: "toggle-popover",
               } as Record<string, string>)}
-              className={`flex w-full items-center gap-2.5 rounded-xl border px-2.5 py-2 text-left transition-colors ${
-                userMenuOpen
+              className={`flex w-full items-center gap-2.5 rounded-xl border px-2.5 py-2 text-left transition-colors ${userMenuOpen
                   ? "border-[#1562D8]/40 bg-[#EEF4FF]/60"
                   : "border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50"
-              }`}
+                }`}
             >
               {showUserAvatarImg && user?.avatar ? (
                 // eslint-disable-next-line @next/next/no-img-element
@@ -588,9 +593,8 @@ export function AppShell({
               </div>
 
               <ChevronUp
-                className={`h-4 w-4 shrink-0 text-slate-400 transition-transform duration-150 ${
-                  userMenuOpen ? "rotate-180 text-[#1562D8]" : ""
-                }`}
+                className={`h-4 w-4 shrink-0 text-slate-400 transition-transform duration-150 ${userMenuOpen ? "rotate-180 text-[#1562D8]" : ""
+                  }`}
                 aria-hidden="true"
               />
             </button>
@@ -710,10 +714,10 @@ export function AppShell({
           >
             <div
               className={`flex items-start justify-between gap-3 rounded-xl border px-4 py-3 text-sm shadow-lg ${toast.type === "error"
-                  ? "border-red-200 bg-red-50 text-red-900"
-                  : toast.type === "info"
-                    ? "border-blue-200 bg-blue-50 text-blue-900"
-                    : "border-emerald-200 bg-emerald-50 text-emerald-900"
+                ? "border-red-200 bg-red-50 text-red-900"
+                : toast.type === "info"
+                  ? "border-blue-200 bg-blue-50 text-blue-900"
+                  : "border-emerald-200 bg-emerald-50 text-emerald-900"
                 }`}
             >
               <span className="font-medium">{toast.message}</span>
@@ -754,8 +758,8 @@ export function AppShell({
               href="/"
               aria-current={pathname === "/" ? "page" : undefined}
               className={`flex flex-col items-center justify-center gap-0.5 rounded-2xl py-1.5 text-[11px] transition-colors ${pathname === "/"
-                  ? "bg-[#E9F1FF] font-bold text-[#1562D8]"
-                  : "font-medium text-slate-500"
+                ? "bg-[#E9F1FF] font-bold text-[#1562D8]"
+                : "font-medium text-slate-500"
                 }`}
             >
               <Home className="h-5 w-5" aria-hidden="true" />
@@ -765,10 +769,10 @@ export function AppShell({
           <li>
             <Link
               href="/barang"
-              aria-current={pathname.startsWith("/barang") ? "page" : undefined}
-              className={`flex flex-col items-center justify-center gap-0.5 rounded-2xl py-1.5 text-[11px] transition-colors ${pathname.startsWith("/barang")
-                  ? "bg-[#E9F1FF] font-bold text-[#1562D8]"
-                  : "font-medium text-slate-500"
+              aria-current={isBarangActive ? "page" : undefined}
+              className={`flex flex-col items-center justify-center gap-0.5 rounded-2xl py-1.5 text-[11px] transition-colors ${isBarangActive
+                ? "bg-[#E9F1FF] font-bold text-[#1562D8]"
+                : "font-medium text-slate-500"
                 }`}
             >
               <Package className="h-5 w-5" aria-hidden="true" />
@@ -780,8 +784,8 @@ export function AppShell({
               type="button"
               onClick={() => setTxSheetOpen(true)}
               className={`flex h-full w-full flex-col items-center justify-center gap-0.5 rounded-2xl py-1.5 text-[11px] transition-colors ${isTransaksiActive
-                  ? "bg-[#E9F1FF] font-bold text-[#1562D8]"
-                  : "font-medium text-slate-500"
+                ? "bg-[#E9F1FF] font-bold text-[#1562D8]"
+                : "font-medium text-slate-500"
                 }`}
             >
               <ArrowLeftRight className="h-5 w-5" aria-hidden="true" />
@@ -791,10 +795,10 @@ export function AppShell({
           <li>
             <Link
               href="/stok-opname"
-              aria-current={pathname.startsWith("/stok-opname") ? "page" : undefined}
-              className={`flex flex-col items-center justify-center gap-0.5 rounded-2xl py-1.5 text-[11px] transition-colors ${pathname.startsWith("/stok-opname")
-                  ? "bg-[#E9F1FF] font-bold text-[#1562D8]"
-                  : "font-medium text-slate-500"
+              aria-current={isOpnameActive ? "page" : undefined}
+              className={`flex flex-col items-center justify-center gap-0.5 rounded-2xl py-1.5 text-[11px] transition-colors ${isOpnameActive
+                ? "bg-[#E9F1FF] font-bold text-[#1562D8]"
+                : "font-medium text-slate-500"
                 }`}
             >
               <ClipboardCheck className="h-5 w-5" aria-hidden="true" />
@@ -806,8 +810,8 @@ export function AppShell({
               type="button"
               onClick={() => setMoreSheetOpen(true)}
               className={`flex h-full w-full flex-col items-center justify-center gap-0.5 rounded-2xl py-1.5 text-[11px] transition-colors ${isLainnyaActive
-                  ? "bg-[#E9F1FF] font-bold text-[#1562D8]"
-                  : "font-medium text-slate-500"
+                ? "bg-[#E9F1FF] font-bold text-[#1562D8]"
+                : "font-medium text-slate-500"
                 }`}
             >
               <LayoutGrid className="h-5 w-5" aria-hidden="true" />
