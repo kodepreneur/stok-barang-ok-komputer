@@ -11,16 +11,13 @@ import {
   Box,
   ChevronRight,
   ClipboardCheck,
-  Cpu,
-  HardDrive,
-  Laptop,
   Layers,
-  Monitor,
   User,
   XCircle,
 } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { BrandLogo } from "@/components/BrandMark";
+import { ProductImage } from "@/components/ProductImage";
 import { useWorkspace } from "@/components/WorkspaceProvider";
 import { formatNumber } from "@/lib/client/format";
 import { ProductWithStock } from "@/lib/types/inventory";
@@ -62,29 +59,12 @@ function getShortDayLabel(isoDate: string): string {
 }
 
 function ProductThumb({ item }: { item: ProductWithStock }) {
-  if (item.image_url) {
-    return (
-      // eslint-disable-next-line @next/next/no-img-element
-      <img
-        src={item.image_url}
-        alt={item.name}
-        className="h-11 w-14 shrink-0 rounded-xl border border-slate-200 bg-white object-cover"
-      />
-    );
-  }
-  const catLower = item.category_name.toLowerCase();
-  const Icon = catLower.includes("laptop")
-    ? Laptop
-    : catLower.includes("ssd") || catLower.includes("hdd")
-    ? HardDrive
-    : catLower.includes("monitor")
-    ? Monitor
-    : Cpu;
-
   return (
-    <div className="flex h-11 w-14 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-slate-50 text-slate-600">
-      <Icon className="h-5 w-5" aria-hidden="true" />
-    </div>
+    <ProductImage
+      src={item.image_url}
+      alt={item.name}
+      className="h-11 w-11 shrink-0 rounded-xl border border-slate-200 bg-white object-cover"
+    />
   );
 }
 

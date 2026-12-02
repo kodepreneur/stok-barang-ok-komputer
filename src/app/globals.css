@@ -59,6 +59,62 @@ dialog::backdrop {
   overscroll-behavior: contain;
 }
 
+/* Sidebar user menu popover: show-up anchored overlay with progressive enhancement */
+@supports (position-area: block-start) and (anchor-name: --a) {
+  [popover].user-menu-popover {
+    inset: auto;
+    margin: 0;
+    margin-block: 0.5rem;
+    position-area: block-start span-inline-end;
+    position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline;
+    min-inline-size: 13.5rem;
+    min-inline-size: anchor-size(width);
+  }
+}
+
+@supports not ((position-area: block-start) and (anchor-name: --a)) {
+  [popover].user-menu-popover {
+    position: fixed;
+    inset: auto;
+    margin: 0;
+  }
+}
+
+@supports not selector(:popover-open) {
+  [popover].user-menu-popover:not([data-open="true"]) {
+    display: none;
+  }
+  [popover].user-menu-popover[data-open="true"] {
+    display: block;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  [popover].user-menu-popover {
+    opacity: 0;
+    transition: opacity, translate, display, overlay;
+    transition-duration: 0.15s;
+    transition-behavior: allow-discrete;
+  }
+
+  @supports selector(:popover-open) {
+    [popover].user-menu-popover {
+      translate: 0 0.25rem;
+    }
+
+    [popover].user-menu-popover:popover-open {
+      opacity: 1;
+      translate: 0 0;
+      transition-duration: 0.1s;
+
+      @starting-style {
+        opacity: 0;
+        translate: 0 0.25rem;
+      }
+    }
+  }
+}
+
 /* Accessible focus ring */
 :where(a, button, input, select, textarea, [tabindex]):focus-visible {
   outline: 2px solid #2563eb;

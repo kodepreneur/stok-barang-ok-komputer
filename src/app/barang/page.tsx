@@ -6,6 +6,7 @@ import { useSearchParams } from "next/navigation";
 import { Camera, Plus, Search } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { BarcodeScannerModal } from "@/components/BarcodeScannerModal";
+import { ProductImage } from "@/components/ProductImage";
 import { useWorkspace } from "@/components/WorkspaceProvider";
 import { formatNumber } from "@/lib/client/format";
 import { CategoryRecord, ProductWithStock } from "@/lib/types/inventory";
@@ -193,22 +194,32 @@ function BarangContent() {
                 {products.map((p) => (
                   <tr key={p.id} className="hover:bg-slate-50/70">
                     <td className="px-4 py-3">
-                      <Link href={`/barang/${p.id}`} className="block">
-                        <p className="font-semibold text-slate-900 hover:text-[#2563EB]">
-                          {p.name}
-                        </p>
-                        <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-slate-500">
-                          <span className="font-mono">{p.sku}</span>
-                          {p.track_serial_number && (
-                            <span className="rounded bg-blue-50 px-1.5 py-0.5 text-[11px] font-medium text-[#2563EB]">
-                              Serial ({p.active_serial_count})
-                            </span>
-                          )}
-                          {p.status === "Inactive" && (
-                            <span className="rounded bg-slate-200 px-1.5 py-0.5 text-[11px] font-medium text-slate-700">
-                              Nonaktif
-                            </span>
-                          )}
+                      <Link
+                        href={`/barang/${p.id}`}
+                        className="flex items-center gap-3"
+                      >
+                        <ProductImage
+                          src={p.image_url}
+                          alt={p.name}
+                          className="h-10 w-10 shrink-0 rounded-xl border border-slate-200 bg-white object-cover"
+                        />
+                        <div className="min-w-0">
+                          <p className="font-semibold text-slate-900 hover:text-[#2563EB]">
+                            {p.name}
+                          </p>
+                          <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-slate-500">
+                            <span className="font-mono">{p.sku}</span>
+                            {p.track_serial_number && (
+                              <span className="rounded bg-blue-50 px-1.5 py-0.5 text-[11px] font-medium text-[#2563EB]">
+                                Serial ({p.active_serial_count})
+                              </span>
+                            )}
+                            {p.status === "Inactive" && (
+                              <span className="rounded bg-slate-200 px-1.5 py-0.5 text-[11px] font-medium text-slate-700">
+                                Nonaktif
+                              </span>
+                            )}
+                          </div>
                         </div>
                       </Link>
                     </td>

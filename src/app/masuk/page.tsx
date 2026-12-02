@@ -17,11 +17,12 @@ import { BrandLogo } from "@/components/BrandMark";
 import { useWorkspace } from "@/components/WorkspaceProvider";
 import { authClient } from "@/lib/auth/client";
 
-type AuthViewMode = "signin" | "signup" | "forgot";
+type AuthViewMode = "signin" | "signup" | "forgot" | "reset";
 
 function MasukContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const resetToken = searchParams.get("token") || "";
   const {
     authenticated,
     refreshSession,
@@ -30,11 +31,12 @@ function MasukContent() {
     storeName: activeStoreName,
   } = useWorkspace();
 
-  const [mode, setMode] = useState<AuthViewMode>("signin");
+  const [mode, setMode] = useState<AuthViewMode>(resetToken ? "reset" : "signin");
   const [name, setName] = useState("");
   const [storeName, setStoreName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [withSampleData, setWithSampleData] = useState(true);
   const [submitting, setSubmitting] = useState(false);
@@ -62,6 +64,30 @@ function MasukContent() {
     setSubmitting(true);
 
     try {
+      if (mode === "reset") {
+        if (!resetToken) {
+          throw new Error("Token reset password tidak ditemukan.");
+        }
+        if (password.length < 8) {
+          throw new Error("Password baru minimal 8 karakter.");
+        }
+        if (password !== confirmPassword) {
+          throw new Error("Konfirmasi password baru tidak cocok.");
+        }
+        const { error } = await authClient.resetPassword({
+          newPassword: password,
+          token: resetToken,
+        });
+        if (error) {
+          throw new Error(error.message || "Gagal memperbarui password.");
+        }
+        setPassword("");
+        setConfirmPassword("");
+        setMode("signin");
+        setInfoMsg("Password berhasil diperbarui. Silakan masuk dengan password baru Anda.");
+        return;
+      }
+
       const cleanEmail = email.trim().toLowerCase();
       if (!cleanEmail) {
         throw new Error("Masukkan email akun Anda.");
@@ -187,7 +213,7 @@ function MasukContent() {
         {/* Form Area */}
         <main className="relative z-10 flex flex-1 flex-col justify-between px-6 pt-2 pb-8">
           <div>
-            {mode === "forgot" ? (
+            {mode === "forgot" || mode === "reset" ? (
               <div className="mb-5">
                 <button
                   type="button"
@@ -198,10 +224,12 @@ function MasukContent() {
                   <span>Kembali ke halaman masuk</span>
                 </button>
                 <h2 className="text-[22px] font-extrabold tracking-tight text-slate-900">
-                  Reset Password
+                  {mode === "reset" ? "Buat Password Baru" : "Reset Password"}
                 </h2>
                 <p className="mt-1 text-sm leading-relaxed text-slate-500">
-                  Masukkan email akun Neon Auth Anda untuk menerima tautan reset password.
+                  {mode === "reset"
+                    ? "Masukkan password baru Anda (minimal 8 karakter)."
+                    : "Masukkan email akun Neon Auth Anda untuk menerima tautan reset password."}
                 </p>
               </div>
             ) : (
@@ -310,40 +338,42 @@ function MasukContent() {
                 </>
               )}
 
-              <div>
-                <label
-                  htmlFor="auth-email"
-                  className="block text-[13px] font-bold text-slate-800"
-                >
-                  Email / Username
-                </label>
-                <div className="relative mt-1.5">
-                  {mode === "signin" ? (
-                    <User
-                      className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-slate-400"
-                      aria-hidden="true"
+              {mode !== "reset" && (
+                <div>
+                  <label
+                    htmlFor="auth-email"
+                    className="block text-[13px] font-bold text-slate-800"
+                  >
+                    Email / Username
+                  </label>
+                  <div className="relative mt-1.5">
+                    {mode === "signin" ? (
+                      <User
+                        className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-slate-400"
+                        aria-hidden="true"
+                      />
+                    ) : (
+                      <Mail
+                        className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-slate-400"
+                        aria-hidden="true"
+                      />
+                    )}
+                    <input
+                      id="auth-email"
+                      name="email"
+                      type="email"
+                      required
+                      spellCheck={false}
+                      autoComplete="username"
+                      enterKeyHint={mode === "forgot" ? "done" : "next"}
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      placeholder="Masukkan email akun"
+                      className="touch-target h-12 w-full rounded-xl border border-slate-200 bg-white pr-3.5 pl-10 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#1562D8] focus:outline-none"
                     />
-                  ) : (
-                    <Mail
-                      className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-slate-400"
-                      aria-hidden="true"
-                    />
-                  )}
-                  <input
-                    id="auth-email"
-                    name="email"
-                    type="email"
-                    required
-                    spellCheck={false}
-                    autoComplete="username"
-                    enterKeyHint={mode === "forgot" ? "done" : "next"}
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    placeholder="Masukkan email akun"
-                    className="touch-target h-12 w-full rounded-xl border border-slate-200 bg-white pr-3.5 pl-10 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#1562D8] focus:outline-none"
-                  />
+                  </div>
                 </div>
-              </div>
+              )}
 
               {mode !== "forgot" && (
                 <div>
@@ -352,7 +382,7 @@ function MasukContent() {
                       htmlFor="auth-password"
                       className="block text-[13px] font-bold text-slate-800"
                     >
-                      Password
+                      {mode === "reset" ? "Password Baru" : "Password"}
                     </label>
                     {mode === "signin" && (
                       <button
@@ -374,15 +404,17 @@ function MasukContent() {
                       name="password"
                       type={showPassword ? "text" : "password"}
                       required
-                      minLength={mode === "signup" ? 8 : 1}
+                      minLength={mode === "signup" || mode === "reset" ? 8 : 1}
                       autoComplete={
-                        mode === "signup" ? "new-password" : "current-password"
+                        mode === "signup" || mode === "reset"
+                          ? "new-password"
+                          : "current-password"
                       }
-                      enterKeyHint="done"
+                      enterKeyHint={mode === "reset" ? "next" : "done"}
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
                       placeholder={
-                        mode === "signup"
+                        mode === "signup" || mode === "reset"
                           ? "Minimal 8 karakter"
                           : "Masukkan password"
                       }
@@ -405,6 +437,36 @@ function MasukContent() {
                         <Eye className="h-4 w-4" aria-hidden="true" />
                       )}
                     </button>
+                  </div>
+                </div>
+              )}
+
+              {mode === "reset" && (
+                <div>
+                  <label
+                    htmlFor="auth-confirm-password"
+                    className="block text-[13px] font-bold text-slate-800"
+                  >
+                    Konfirmasi Password Baru
+                  </label>
+                  <div className="relative mt-1.5">
+                    <Lock
+                      className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-slate-400"
+                      aria-hidden="true"
+                    />
+                    <input
+                      id="auth-confirm-password"
+                      name="confirmPassword"
+                      type={showPassword ? "text" : "password"}
+                      required
+                      minLength={8}
+                      autoComplete="new-password"
+                      enterKeyHint="done"
+                      value={confirmPassword}
+                      onChange={(e) => setConfirmPassword(e.target.value)}
+                      placeholder="Ulangi password baru"
+                      className="touch-target h-12 w-full rounded-xl border border-slate-200 bg-white pr-3.5 pl-10 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#1562D8] focus:outline-none"
+                    />
                   </div>
                 </div>
               )}
@@ -436,6 +498,8 @@ function MasukContent() {
                 <span>
                   {submitting
                     ? "Memproses..."
+                    : mode === "reset"
+                    ? "Simpan Password Baru"
                     : mode === "forgot"
                     ? "Kirim Tautan Reset"
                     : mode === "signup"

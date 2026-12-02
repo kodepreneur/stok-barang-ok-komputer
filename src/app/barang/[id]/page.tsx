@@ -6,6 +6,7 @@ import { useParams, useRouter } from "next/navigation";
 import { ArrowLeft, Edit, Trash2 } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
+import { ProductImage } from "@/components/ProductImage";
 import { useWorkspace } from "@/components/WorkspaceProvider";
 import {
   formatDateId,
@@ -170,14 +171,11 @@ export default function DetailBarangPage() {
             <div className="rounded-2xl border border-slate-200 bg-white p-4">
               <p className="text-xs font-medium text-slate-500">Identitas &amp; Garansi</p>
               <div className="mt-1 flex items-start gap-3">
-                {product.image_url && (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    src={product.image_url}
-                    alt={product.name}
-                    className="h-14 w-14 shrink-0 rounded-xl border border-slate-200 object-cover"
-                  />
-                )}
+                <ProductImage
+                  src={product.image_url}
+                  alt={product.name}
+                  className="h-14 w-14 shrink-0 rounded-xl border border-slate-200 bg-white object-cover"
+                />
                 <div className="min-w-0">
                   <p className="text-sm font-semibold text-slate-900">
                     {[product.brand, product.model].filter(Boolean).join(" · ") || "-"}

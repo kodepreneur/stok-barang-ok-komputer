@@ -10,6 +10,7 @@ import {
   ArrowUpRight,
   Box,
   CheckCircle2,
+  ChevronUp,
   ClipboardCheck,
   Database,
   DatabaseBackup,
@@ -128,10 +129,21 @@ export function AppShell({
 
   const [txSheetOpen, setTxSheetOpen] = useState(false);
   const [moreSheetOpen, setMoreSheetOpen] = useState(false);
+  const [userMenuOpen, setUserMenuOpen] = useState(false);
+  const [failedAvatarUrl, setFailedAvatarUrl] = useState<string | null>(null);
   const txDialogRef = useRef<HTMLDialogElement>(null);
   const moreDialogRef = useRef<HTMLDialogElement>(null);
+  const userMenuTriggerRef = useRef<HTMLButtonElement>(null);
+  const userMenuRef = useRef<HTMLDivElement>(null);
+  const userMenuGroupRef = useRef<HTMLDivElement>(null);
+  const enterOnOpenRef = useRef(false);
+  const keyboardOpenTargetRef = useRef<"first" | "last">("first");
+  const pointerOpenedRef = useRef(false);
   const txHeadingId = useId();
   const moreHeadingId = useId();
+  const userMenuTriggerId = useId();
+  const userMenuId = useId();
+  const userMenuAnchor = `--user-menu-${userMenuId.replace(/[^a-zA-Z0-9_-]/g, "")}`;
 
   useEffect(() => {
     if (!loading && !authenticated) {
@@ -152,6 +164,299 @@ export function AppShell({
     if (moreSheetOpen && !dlg.open) dlg.showModal();
     else if (!moreSheetOpen && dlg.open) dlg.close();
   }, [moreSheetOpen]);
+
+  const getUserMenuItems = () => {
+    const group = userMenuGroupRef.current;
+    if (!group) return [] as HTMLElement[];
+    return Array.from(
+      group.querySelectorAll<HTMLElement>("a[href], button:not(:disabled)")
+    );
+  };
+
+  const positionUserMenuFallback = (force = false) => {
+    const trigger = userMenuTriggerRef.current;
+    const menu = userMenuRef.current;
+    if (!trigger || !menu) return;
+    const supportsAnchorPos =
+      typeof CSS !== "undefined" &&
+      CSS.supports("position-area: block-start") &&
+      CSS.supports("anchor-name: --a");
+    if (!force && supportsAnchorPos) {
+      return;
+    }
+    const triggerRect = trigger.getBoundingClientRect();
+    const menuRect = menu.getBoundingClientRect();
+    const gap = 8;
+    const viewportPad = 8;
+    const fitsAbove = triggerRect.top - menuRect.height - gap >= viewportPad;
+    const preferredTop = fitsAbove
+      ? triggerRect.top - menuRect.height - gap
+      : triggerRect.bottom + gap;
+    const maxTop = Math.max(
+      viewportPad,
+      window.innerHeight - menuRect.height - viewportPad
+    );
+    const clampedTop = Math.min(Math.max(viewportPad, preferredTop), maxTop);
+    const maxLeft = Math.max(
+      viewportPad,
+      window.innerWidth - menuRect.width - viewportPad
+    );
+    const clampedLeft = Math.min(Math.max(viewportPad, triggerRect.left), maxLeft);
+
+    menu.style.position = "fixed";
+    menu.style.inset = "auto";
+    menu.style.margin = "0";
+    menu.style.left = `${clampedLeft}px`;
+    menu.style.top = `${clampedTop}px`;
+    menu.style.minWidth = `${triggerRect.width}px`;
+  };
+
+  const closeUserMenu = (restoreFocus: boolean) => {
+    const menu = userMenuRef.current;
+    if (menu && typeof menu.hidePopover === "function") {
+      if (menu.matches(":popover-open")) {
+        menu.hidePopover();
+      }
+    } else {
+      setUserMenuOpen(false);
+    }
+    if (restoreFocus) {
+      userMenuTriggerRef.current?.focus({ preventScroll: true });
+    }
+  };
+
+  // Focusgroup fallback: assign ARIA menu roles in browsers without native focusgroup
+  useEffect(() => {
+    const group = userMenuGroupRef.current;
+    if (!group || "focusGroup" in HTMLElement.prototype) return;
+    group.setAttribute("role", "menu");
+    group.querySelectorAll("a[href], button").forEach((item) => {
+      if (!item.hasAttribute("role")) {
+        item.setAttribute("role", "menuitem");
+      }
+    });
+  }, [loading, authenticated]);
+
+  // Native popover toggle lifecycle: explicit anchor binding, fallback positioning, and keyboard entry
+  useEffect(() => {
+    const menu = userMenuRef.current;
+    const trigger = userMenuTriggerRef.current;
+    if (!menu || !trigger) return;
+
+    trigger.style.setProperty("anchor-name", userMenuAnchor);
+    menu.style.setProperty("position-anchor", userMenuAnchor);
+
+    const handleToggle = (event: Event) => {
+      const toggleEvent = event as ToggleEvent;
+      const isOpen = toggleEvent.newState === "open";
+      setUserMenuOpen(isOpen);
+
+      if (isOpen) {
+        positionUserMenuFallback();
+        requestAnimationFrame(() => {
+          const triggerRect = trigger.getBoundingClientRect();
+          const menuRect = menu.getBoundingClientRect();
+          if (
+            triggerRect.top > 100 &&
+            menuRect.top <= 8 &&
+            menuRect.left <= 8
+          ) {
+            positionUserMenuFallback(true);
+          }
+        });
+        if (enterOnOpenRef.current) {
+          enterOnOpenRef.current = false;
+          const items = getUserMenuItems();
+          const target =
+            keyboardOpenTargetRef.current === "last"
+              ? items[items.length - 1]
+              : items[0];
+          target?.focus({ preventScroll: true });
+        } else if (pointerOpenedRef.current) {
+          pointerOpenedRef.current = false;
+          userMenuTriggerRef.current?.focus({ preventScroll: true });
+        }
+      } else {
+        enterOnOpenRef.current = false;
+        pointerOpenedRef.current = false;
+      }
+    };
+
+    menu.addEventListener("toggle", handleToggle);
+    return () => menu.removeEventListener("toggle", handleToggle);
+  }, [loading, authenticated, userMenuAnchor]);
+
+  // Close menu when focus moves outside trigger & popover, or on outside click in non-popover fallback
+  useEffect(() => {
+    if (!userMenuOpen) return;
+
+    const handleFocusIn = (event: FocusEvent) => {
+      const target = event.target;
+      if (!(target instanceof Node)) return;
+      if (
+        userMenuRef.current?.contains(target) ||
+        userMenuTriggerRef.current?.contains(target)
+      ) {
+        return;
+      }
+      closeUserMenu(false);
+    };
+
+    const handlePointerDown = (event: PointerEvent) => {
+      if (typeof userMenuRef.current?.showPopover === "function") return;
+      const target = event.target;
+      if (!(target instanceof Node)) return;
+      if (
+        userMenuRef.current?.contains(target) ||
+        userMenuTriggerRef.current?.contains(target)
+      ) {
+        return;
+      }
+      setUserMenuOpen(false);
+    };
+
+    document.addEventListener("focusin", handleFocusIn);
+    document.addEventListener("pointerdown", handlePointerDown);
+    return () => {
+      document.removeEventListener("focusin", handleFocusIn);
+      document.removeEventListener("pointerdown", handlePointerDown);
+    };
+  }, [userMenuOpen]);
+
+  const handleUserMenuTriggerClick = () => {
+    const supportsInvoker =
+      typeof HTMLButtonElement !== "undefined" &&
+      "commandForElement" in HTMLButtonElement.prototype;
+    if (supportsInvoker) return;
+
+    const menu = userMenuRef.current;
+    const trigger = userMenuTriggerRef.current;
+    if (!menu) return;
+
+    if (typeof menu.togglePopover === "function") {
+      try {
+        (
+          menu as HTMLDivElement & {
+            togglePopover: (options?: { source?: HTMLElement }) => boolean;
+          }
+        ).togglePopover({ source: trigger ?? undefined });
+      } catch {
+        menu.togglePopover();
+      }
+      return;
+    }
+
+    setUserMenuOpen((prev) => {
+      const next = !prev;
+      if (next) {
+        requestAnimationFrame(() => {
+          positionUserMenuFallback();
+          if (enterOnOpenRef.current) {
+            enterOnOpenRef.current = false;
+            const items = getUserMenuItems();
+            const target =
+              keyboardOpenTargetRef.current === "last"
+                ? items[items.length - 1]
+                : items[0];
+            target?.focus({ preventScroll: true });
+          }
+        });
+      }
+      return next;
+    });
+  };
+
+  const handleUserMenuTriggerKeyDown = (
+    event: React.KeyboardEvent<HTMLButtonElement>
+  ) => {
+    if (event.key === "Enter" || event.key === " ") {
+      enterOnOpenRef.current = true;
+      keyboardOpenTargetRef.current = "first";
+      return;
+    }
+
+    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      event.preventDefault();
+      keyboardOpenTargetRef.current =
+        event.key === "ArrowUp" ? "last" : "first";
+
+      const menu = userMenuRef.current;
+      const isAlreadyOpen =
+        menu && typeof menu.showPopover === "function"
+          ? menu.matches(":popover-open")
+          : userMenuOpen;
+
+      if (isAlreadyOpen) {
+        const items = getUserMenuItems();
+        const target =
+          keyboardOpenTargetRef.current === "last"
+            ? items[items.length - 1]
+            : items[0];
+        target?.focus({ preventScroll: true });
+        return;
+      }
+
+      enterOnOpenRef.current = true;
+      userMenuTriggerRef.current?.click();
+    }
+  };
+
+  const handleUserMenuKeyDown = (
+    event: React.KeyboardEvent<HTMLDivElement>
+  ) => {
+    if (event.key === "Escape") {
+      event.preventDefault();
+      event.stopPropagation();
+      closeUserMenu(true);
+      return;
+    }
+
+    if (event.key === "Tab") {
+      closeUserMenu(false);
+      return;
+    }
+
+    const items = getUserMenuItems();
+    if (items.length === 0) return;
+
+    if (event.key === "Home") {
+      event.preventDefault();
+      items[0]?.focus({ preventScroll: true });
+      return;
+    }
+
+    if (event.key === "End") {
+      event.preventDefault();
+      items[items.length - 1]?.focus({ preventScroll: true });
+      return;
+    }
+
+    const supportsFocusGroup =
+      typeof HTMLElement !== "undefined" &&
+      "focusGroup" in HTMLElement.prototype;
+    if (
+      !supportsFocusGroup &&
+      (event.key === "ArrowDown" || event.key === "ArrowUp")
+    ) {
+      event.preventDefault();
+      const active = document.activeElement as HTMLElement | null;
+      const currentIdx = active ? items.indexOf(active) : -1;
+      const delta = event.key === "ArrowUp" ? -1 : 1;
+      const nextIdx =
+        currentIdx < 0
+          ? event.key === "ArrowUp"
+            ? items.length - 1
+            : 0
+          : (currentIdx + delta + items.length) % items.length;
+      items[nextIdx]?.focus({ preventScroll: true });
+    }
+  };
+
+  const userInitial =
+    (user?.name || user?.email || "U").trim().slice(0, 1).toUpperCase() || "U";
+  const showUserAvatarImg = Boolean(
+    user?.avatar && failedAvatarUrl !== user.avatar
+  );
 
   const isNavActive = (item: NavItem) => {
     if (item.href === "/") return pathname === "/";
@@ -206,11 +511,10 @@ export function AppShell({
                     <Link
                       href={item.href}
                       aria-current={active ? "page" : undefined}
-                      className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors ${
-                        active
+                      className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors ${active
                           ? "bg-[#EEF4FF] font-semibold text-[#1562D8]"
                           : "text-slate-600 hover:bg-slate-50 hover:text-slate-900"
-                      }`}
+                        }`}
                     >
                       <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
                       <span className="truncate">{item.label}</span>
@@ -234,35 +538,108 @@ export function AppShell({
             </button>
           )}
 
-          <Link
-            href="/pengaturan"
-            className="mb-3 flex w-full items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50/70 px-3 py-2 text-xs text-emerald-900 hover:bg-emerald-50"
-          >
-            <Database className="h-3.5 w-3.5 shrink-0 text-emerald-700" aria-hidden="true" />
-            <div className="min-w-0">
-              <p className="truncate font-semibold">Toko Tunggal · Neon Aktif</p>
-              <p className="truncate text-[11px] text-emerald-700">
-                {integration?.spreadsheet_name || "OK Computer"}
-              </p>
-            </div>
-          </Link>
-
-          <div className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2.5">
-            <div className="min-w-0">
-              <p className="truncate text-xs font-semibold text-slate-900">
-                {user?.name}
-              </p>
-              <p className="truncate text-[11px] text-slate-500">{user?.email}</p>
-            </div>
+          <div className="relative">
             <button
+              ref={userMenuTriggerRef}
+              id={userMenuTriggerId}
               type="button"
-              onClick={logout}
-              aria-label="Keluar dari akun"
-              title="Keluar"
-              className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 hover:text-red-600"
+              aria-haspopup="menu"
+              aria-expanded={userMenuOpen}
+              onPointerDown={() => {
+                enterOnOpenRef.current = false;
+                pointerOpenedRef.current = true;
+              }}
+              onKeyDown={handleUserMenuTriggerKeyDown}
+              onClick={handleUserMenuTriggerClick}
+              {...({
+                commandfor: userMenuId,
+                command: "toggle-popover",
+              } as Record<string, string>)}
+              className={`flex w-full items-center gap-2.5 rounded-xl border px-2.5 py-2 text-left transition-colors ${
+                userMenuOpen
+                  ? "border-[#1562D8]/40 bg-[#EEF4FF]/60"
+                  : "border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50"
+              }`}
             >
-              <LogOut className="h-4 w-4" aria-hidden="true" />
+              {showUserAvatarImg && user?.avatar ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={user.avatar}
+                  alt=""
+                  onError={() => setFailedAvatarUrl(user.avatar)}
+                  className="h-9 w-9 shrink-0 rounded-full border border-slate-200 object-cover"
+                />
+              ) : (
+                <span
+                  aria-hidden="true"
+                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#EEF4FF] text-xs font-bold text-[#1562D8] ring-1 ring-blue-100"
+                >
+                  {userInitial}
+                </span>
+              )}
+
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-xs font-semibold text-slate-900">
+                  {user?.name || "Pengguna"}
+                </p>
+                <p className="truncate text-[11px] text-slate-500">
+                  {user?.email}
+                </p>
+              </div>
+
+              <ChevronUp
+                className={`h-4 w-4 shrink-0 text-slate-400 transition-transform duration-150 ${
+                  userMenuOpen ? "rotate-180 text-[#1562D8]" : ""
+                }`}
+                aria-hidden="true"
+              />
             </button>
+
+            <div
+              ref={userMenuRef}
+              id={userMenuId}
+              popover="auto"
+              data-open={userMenuOpen ? "true" : undefined}
+              className="user-menu-popover rounded-xl border border-slate-200 bg-white p-1.5 text-slate-900 shadow-[0_12px_32px_-8px_rgba(15,23,42,0.18)]"
+            >
+              <div
+                ref={userMenuGroupRef}
+                aria-labelledby={userMenuTriggerId}
+                onKeyDown={handleUserMenuKeyDown}
+                {...({ focusgroup: "menu nomemory" } as Record<string, string>)}
+                className="flex flex-col gap-0.5"
+              >
+                <Link
+                  href="/pengaturan"
+                  onClick={() => closeUserMenu(false)}
+                  onPointerMove={(e) =>
+                    e.currentTarget.focus({ preventScroll: true })
+                  }
+                  className="flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-100 hover:text-slate-900 focus:bg-slate-100 focus:text-slate-900 focus-visible:-outline-offset-2"
+                >
+                  <Settings
+                    className="h-4 w-4 shrink-0 text-slate-500"
+                    aria-hidden="true"
+                  />
+                  <span>Pengaturan</span>
+                </Link>
+                <hr className="my-1 border-slate-100" />
+                <button
+                  type="button"
+                  onClick={() => {
+                    closeUserMenu(false);
+                    void logout();
+                  }}
+                  onPointerMove={(e) =>
+                    e.currentTarget.focus({ preventScroll: true })
+                  }
+                  className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-xs font-medium text-red-600 transition-colors hover:bg-red-50 hover:text-red-700 focus:bg-red-50 focus:text-red-700 focus-visible:-outline-offset-2"
+                >
+                  <LogOut className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span>Keluar</span>
+                </button>
+              </div>
+            </div>
           </div>
         </div>
       </aside>
@@ -332,13 +709,12 @@ export function AppShell({
             className="no-print fixed inset-x-4 bottom-[calc(5.5rem+env(safe-area-inset-bottom,0px))] z-40 mx-auto max-w-md lg:inset-x-auto lg:right-6 lg:bottom-6"
           >
             <div
-              className={`flex items-start justify-between gap-3 rounded-xl border px-4 py-3 text-sm shadow-lg ${
-                toast.type === "error"
+              className={`flex items-start justify-between gap-3 rounded-xl border px-4 py-3 text-sm shadow-lg ${toast.type === "error"
                   ? "border-red-200 bg-red-50 text-red-900"
                   : toast.type === "info"
-                  ? "border-blue-200 bg-blue-50 text-blue-900"
-                  : "border-emerald-200 bg-emerald-50 text-emerald-900"
-              }`}
+                    ? "border-blue-200 bg-blue-50 text-blue-900"
+                    : "border-emerald-200 bg-emerald-50 text-emerald-900"
+                }`}
             >
               <span className="font-medium">{toast.message}</span>
               <button
@@ -377,11 +753,10 @@ export function AppShell({
             <Link
               href="/"
               aria-current={pathname === "/" ? "page" : undefined}
-              className={`flex flex-col items-center justify-center gap-0.5 rounded-2xl py-1.5 text-[11px] transition-colors ${
-                pathname === "/"
+              className={`flex flex-col items-center justify-center gap-0.5 rounded-2xl py-1.5 text-[11px] transition-colors ${pathname === "/"
                   ? "bg-[#E9F1FF] font-bold text-[#1562D8]"
                   : "font-medium text-slate-500"
-              }`}
+                }`}
             >
               <Home className="h-5 w-5" aria-hidden="true" />
               <span>Beranda</span>
@@ -391,11 +766,10 @@ export function AppShell({
             <Link
               href="/barang"
               aria-current={pathname.startsWith("/barang") ? "page" : undefined}
-              className={`flex flex-col items-center justify-center gap-0.5 rounded-2xl py-1.5 text-[11px] transition-colors ${
-                pathname.startsWith("/barang")
+              className={`flex flex-col items-center justify-center gap-0.5 rounded-2xl py-1.5 text-[11px] transition-colors ${pathname.startsWith("/barang")
                   ? "bg-[#E9F1FF] font-bold text-[#1562D8]"
                   : "font-medium text-slate-500"
-              }`}
+                }`}
             >
               <Package className="h-5 w-5" aria-hidden="true" />
               <span>Barang</span>
@@ -405,11 +779,10 @@ export function AppShell({
             <button
               type="button"
               onClick={() => setTxSheetOpen(true)}
-              className={`flex h-full w-full flex-col items-center justify-center gap-0.5 rounded-2xl py-1.5 text-[11px] transition-colors ${
-                isTransaksiActive
+              className={`flex h-full w-full flex-col items-center justify-center gap-0.5 rounded-2xl py-1.5 text-[11px] transition-colors ${isTransaksiActive
                   ? "bg-[#E9F1FF] font-bold text-[#1562D8]"
                   : "font-medium text-slate-500"
-              }`}
+                }`}
             >
               <ArrowLeftRight className="h-5 w-5" aria-hidden="true" />
               <span>Transaksi</span>
@@ -419,11 +792,10 @@ export function AppShell({
             <Link
               href="/stok-opname"
               aria-current={pathname.startsWith("/stok-opname") ? "page" : undefined}
-              className={`flex flex-col items-center justify-center gap-0.5 rounded-2xl py-1.5 text-[11px] transition-colors ${
-                pathname.startsWith("/stok-opname")
+              className={`flex flex-col items-center justify-center gap-0.5 rounded-2xl py-1.5 text-[11px] transition-colors ${pathname.startsWith("/stok-opname")
                   ? "bg-[#E9F1FF] font-bold text-[#1562D8]"
                   : "font-medium text-slate-500"
-              }`}
+                }`}
             >
               <ClipboardCheck className="h-5 w-5" aria-hidden="true" />
               <span>Opname</span>
@@ -433,11 +805,10 @@ export function AppShell({
             <button
               type="button"
               onClick={() => setMoreSheetOpen(true)}
-              className={`flex h-full w-full flex-col items-center justify-center gap-0.5 rounded-2xl py-1.5 text-[11px] transition-colors ${
-                isLainnyaActive
+              className={`flex h-full w-full flex-col items-center justify-center gap-0.5 rounded-2xl py-1.5 text-[11px] transition-colors ${isLainnyaActive
                   ? "bg-[#E9F1FF] font-bold text-[#1562D8]"
                   : "font-medium text-slate-500"
-              }`}
+                }`}
             >
               <LayoutGrid className="h-5 w-5" aria-hidden="true" />
               <span>Lainnya</span>
