@@ -11,6 +11,8 @@ interface WorkspaceContextValue {
   loading: boolean;
   authenticated: boolean;
   neonAuthEnabled: boolean;
+  storeInitialized: boolean;
+  storeName: string;
   user: AuthUser | null;
   integration: UserIntegration | null;
   syncState: SyncState;
@@ -32,6 +34,8 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
   const [loading, setLoading] = useState(true);
   const [authenticated, setAuthenticated] = useState(false);
   const [neonAuthEnabled, setNeonAuthEnabled] = useState(true);
+  const [storeInitialized, setStoreInitialized] = useState(false);
+  const [storeName, setStoreName] = useState("OK Computer");
   const [user, setUser] = useState<AuthUser | null>(null);
   const [integration, setIntegration] = useState<UserIntegration | null>(null);
   const [syncState, setSyncState] = useState<SyncState>("idle");
@@ -62,10 +66,14 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
       const data = (await res.json()) as {
         authenticated: boolean;
         neonAuthEnabled?: boolean;
+        storeInitialized?: boolean;
+        storeName?: string;
         user?: AuthUser;
         integration?: UserIntegration;
       };
       setNeonAuthEnabled(data.neonAuthEnabled ?? true);
+      setStoreInitialized(Boolean(data.storeInitialized));
+      if (data.storeName) setStoreName(data.storeName);
       if (data.authenticated && data.user) {
         setAuthenticated(true);
         setUser(data.user);
@@ -91,11 +99,15 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
         (data: {
           authenticated: boolean;
           neonAuthEnabled?: boolean;
+          storeInitialized?: boolean;
+          storeName?: string;
           user?: AuthUser;
           integration?: UserIntegration;
         }) => {
           if (!active) return;
           setNeonAuthEnabled(data.neonAuthEnabled ?? true);
+          setStoreInitialized(Boolean(data.storeInitialized));
+          if (data.storeName) setStoreName(data.storeName);
           if (data.authenticated && data.user) {
             setAuthenticated(true);
             setUser(data.user);
@@ -158,6 +170,8 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
         loading,
         authenticated,
         neonAuthEnabled,
+        storeInitialized,
+        storeName: integration?.spreadsheet_name || storeName,
         user,
         integration,
         syncState,

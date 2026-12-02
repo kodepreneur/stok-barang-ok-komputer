@@ -101,7 +101,7 @@ function DashboardContent() {
     if (searchParams.get("setup") === "success") {
       showToast(
         "success",
-        "Workspace inventaris berhasil disiapkan di Neon Postgres."
+        "Inventaris toko tunggal berhasil disiapkan di Neon Postgres."
       );
     }
   }, [searchParams, showToast]);

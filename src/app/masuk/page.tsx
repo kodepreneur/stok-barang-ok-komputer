@@ -22,7 +22,13 @@ type AuthViewMode = "signin" | "signup" | "forgot";
 function MasukContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { authenticated, refreshSession, loading } = useWorkspace();
+  const {
+    authenticated,
+    refreshSession,
+    loading,
+    storeInitialized,
+    storeName: activeStoreName,
+  } = useWorkspace();
 
   const [mode, setMode] = useState<AuthViewMode>("signin");
   const [name, setName] = useState("");
@@ -105,8 +111,8 @@ function MasukContent() {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            storeName: storeName.trim() || undefined,
-            withSampleData,
+            storeName: !storeInitialized ? storeName.trim() || undefined : undefined,
+            withSampleData: !storeInitialized ? withSampleData : false,
           }),
         });
         if (!bootRes.ok) {
@@ -114,7 +120,7 @@ function MasukContent() {
             error?: string;
           };
           throw new Error(
-            bootErr.error || "Gagal menyiapkan workspace di Lakebase Postgres."
+            bootErr.error || "Gagal menghubungkan akun ke inventaris toko."
           );
         }
       } else {
@@ -160,7 +166,7 @@ function MasukContent() {
             <BrandLogo className="h-12 w-auto object-contain sm:h-14" />
             <h1 className="sr-only">OK Computer — Toko Komputer, Laptop &amp; Aksesoris</h1>
             <p className="mt-3 text-[13px] leading-snug font-medium text-blue-100">
-              Aplikasi manajemen stok untuk toko komputer
+              Sistem manajemen stok toko komputer tunggal (1 cabang)
             </p>
           </div>
 
@@ -207,8 +213,10 @@ function MasukContent() {
                 </h2>
                 <p className="mt-1 text-sm leading-relaxed text-slate-500">
                   {mode === "signin"
-                    ? "Kelola stok barang toko komputer Anda dengan mudah dan cepat."
-                    : "Buat akun Neon Auth untuk menyimpan stok di database Postgres."}
+                    ? `Masuk untuk mengelola inventaris ${activeStoreName}.`
+                    : storeInitialized
+                    ? `Buat akun staf/admin untuk mengelola inventaris ${activeStoreName}.`
+                    : "Inisialisasi awal inventaris toko komputer tunggal di Postgres."}
                 </p>
               </div>
             )}
@@ -239,7 +247,7 @@ function MasukContent() {
                       htmlFor="auth-name"
                       className="block text-[13px] font-bold text-slate-800"
                     >
-                      Nama Pemilik
+                      {storeInitialized ? "Nama Lengkap" : "Nama Pemilik / Admin"}
                     </label>
                     <div className="relative mt-1.5">
                       <User
@@ -255,36 +263,50 @@ function MasukContent() {
                         enterKeyHint="next"
                         value={name}
                         onChange={(e) => setName(e.target.value)}
-                        placeholder="Masukkan nama pemilik"
+                        placeholder={
+                          storeInitialized
+                            ? "Masukkan nama lengkap"
+                            : "Masukkan nama pemilik atau admin"
+                        }
                         className="touch-target h-12 w-full rounded-xl border border-slate-200 bg-white pr-3.5 pl-10 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#1562D8] focus:outline-none"
                       />
                     </div>
                   </div>
 
-                  <div>
-                    <label
-                      htmlFor="auth-store"
-                      className="block text-[13px] font-bold text-slate-800"
-                    >
-                      Nama Toko Komputer (Opsional)
-                    </label>
-                    <div className="relative mt-1.5">
-                      <Store
-                        className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-slate-400"
-                        aria-hidden="true"
-                      />
-                      <input
-                        id="auth-store"
-                        name="organization"
-                        type="text"
-                        enterKeyHint="next"
-                        value={storeName}
-                        onChange={(e) => setStoreName(e.target.value)}
-                        placeholder="Contoh: Toko Komputer Nusantara"
-                        className="touch-target h-12 w-full rounded-xl border border-slate-200 bg-white pr-3.5 pl-10 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#1562D8] focus:outline-none"
-                      />
+                  {!storeInitialized ? (
+                    <div>
+                      <label
+                        htmlFor="auth-store"
+                        className="block text-[13px] font-bold text-slate-800"
+                      >
+                        Nama Toko Komputer (Opsional)
+                      </label>
+                      <div className="relative mt-1.5">
+                        <Store
+                          className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-slate-400"
+                          aria-hidden="true"
+                        />
+                        <input
+                          id="auth-store"
+                          name="organization"
+                          type="text"
+                          enterKeyHint="next"
+                          value={storeName}
+                          onChange={(e) => setStoreName(e.target.value)}
+                          placeholder="Contoh: OK Computer"
+                          className="touch-target h-12 w-full rounded-xl border border-slate-200 bg-white pr-3.5 pl-10 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#1562D8] focus:outline-none"
+                        />
+                      </div>
                     </div>
-                  </div>
+                  ) : (
+                    <div className="rounded-xl border border-blue-100 bg-blue-50/70 px-3.5 py-2.5 text-xs text-slate-700">
+                      <span className="font-semibold text-[#1562D8]">
+                        Mode Toko Tunggal (1 Cabang):
+                      </span>{" "}
+                      Akun baru otomatis terhubung ke inventaris{" "}
+                      <span className="font-semibold">{activeStoreName}</span>.
+                    </div>
+                  )}
                 </>
               )}
 
@@ -387,7 +409,7 @@ function MasukContent() {
                 </div>
               )}
 
-              {mode === "signup" && (
+              {mode === "signup" && !storeInitialized && (
                 <label className="flex items-start gap-2.5 text-xs text-slate-600">
                   <input
                     type="checkbox"
@@ -396,7 +418,7 @@ function MasukContent() {
                     className="mt-0.5 h-4 w-4 rounded border-slate-300 accent-[#1562D8]"
                   />
                   <span>
-                    Isi workspace baru dengan data contoh toko komputer (laptop, SSD, RAM, VGA, monitor, mouse)
+                    Isi inventaris awal dengan data contoh toko komputer (laptop, SSD, RAM, VGA, monitor, mouse)
                   </span>
                 </label>
               )}

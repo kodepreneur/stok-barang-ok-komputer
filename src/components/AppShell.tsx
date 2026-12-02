@@ -240,9 +240,9 @@ export function AppShell({
           >
             <Database className="h-3.5 w-3.5 shrink-0 text-emerald-700" aria-hidden="true" />
             <div className="min-w-0">
-              <p className="truncate font-semibold">Neon Backend Aktif</p>
+              <p className="truncate font-semibold">Toko Tunggal · Neon Aktif</p>
               <p className="truncate text-[11px] text-emerald-700">
-                {integration?.spreadsheet_name || "Lakebase Postgres"}
+                {integration?.spreadsheet_name || "OK Computer"}
               </p>
             </div>
           </Link>

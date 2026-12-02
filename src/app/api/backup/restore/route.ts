@@ -50,7 +50,7 @@ export async function POST(request: NextRequest) {
           fileName: body.fileName,
         },
         ctx.user.email,
-        ctx.user.google_sub
+        ctx.workspaceId
       );
 
       const syncedAt = await writeWorkbook({
@@ -59,6 +59,18 @@ export async function POST(request: NextRequest) {
         integrationRow: ctx.integrationRow,
         workbook: restoredWorkbook,
       });
+
+      await ctx.db
+        .prepare(
+          "UPDATE user_integrations SET spreadsheet_name = ?, last_synced_at = ?, updated_at = ? WHERE id = ?"
+        )
+        .bind(
+          restoredWorkbook.config.store_name,
+          syncedAt,
+          syncedAt,
+          String(ctx.integrationRow.id)
+        )
+        .run();
 
       return NextResponse.json({
         ok: true,

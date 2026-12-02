@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import {
   getSessionPayload,
+  getSingleStoreStatus,
   handleApiError,
   requireWorkspaceContext,
 } from "@/lib/server/workspace-service";
@@ -9,10 +10,15 @@ export async function GET() {
   try {
     const session = await getSessionPayload();
     if (!session) {
+      const storeStatus = await getSingleStoreStatus();
       return NextResponse.json({
         authenticated: false,
         neonAuthEnabled: true,
         googleOAuthEnabled: false,
+        singleTenant: true,
+        singleBranch: true,
+        storeInitialized: storeStatus.storeInitialized,
+        storeName: storeStatus.storeName,
       });
     }
 
@@ -21,6 +27,10 @@ export async function GET() {
       authenticated: true,
       neonAuthEnabled: true,
       googleOAuthEnabled: false,
+      singleTenant: true,
+      singleBranch: true,
+      storeInitialized: true,
+      storeName: String(ctx.integrationRow.spreadsheet_name),
       user: ctx.user,
       integration: {
         id: String(ctx.integrationRow.id),
@@ -36,10 +46,18 @@ export async function GET() {
     });
   } catch (err) {
     if (err instanceof Error && (err as { status?: number }).status === 401) {
+      const storeStatus = await getSingleStoreStatus().catch(() => ({
+        storeInitialized: false,
+        storeName: "OK Computer",
+      }));
       return NextResponse.json({
         authenticated: false,
         neonAuthEnabled: true,
         googleOAuthEnabled: false,
+        singleTenant: true,
+        singleBranch: true,
+        storeInitialized: storeStatus.storeInitialized,
+        storeName: storeStatus.storeName,
       });
     }
     return handleApiError(err);

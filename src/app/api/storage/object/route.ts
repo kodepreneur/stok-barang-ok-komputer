@@ -22,7 +22,7 @@ export async function GET(request: NextRequest) {
     if (mode === "presign") {
       const { presignedUrl, meta } = await getAuthorizedPresignedUrl({
         db: ctx.db,
-        userId: ctx.user.id,
+        userId: ctx.workspaceId,
         objectKey: key,
       });
       return NextResponse.json({ url: presignedUrl, meta });
@@ -30,7 +30,7 @@ export async function GET(request: NextRequest) {
 
     const { bytes, contentType, fileName } = await readAuthorizedObjectBytes({
       db: ctx.db,
-      userId: ctx.user.id,
+      userId: ctx.workspaceId,
       objectKey: key,
     });
 

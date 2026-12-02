@@ -448,6 +448,9 @@ function createMemoryDb(): DatabaseLike {
 
     if (normalized.startsWith("INSERT INTO users")) {
       const [id, google_sub, email, name, avatar, created_at, updated_at] = params;
+      if (normalized.includes("ON CONFLICT") && store.users.has(String(id))) {
+        return { first: null, all: [] };
+      }
       store.users.set(String(id), {
         id,
         google_sub,
@@ -528,6 +531,20 @@ function createMemoryDb(): DatabaseLike {
       if (existing) {
         store.user_integrations.set(String(id), {
           ...existing,
+          last_synced_at: synced,
+          updated_at: updated,
+        });
+      }
+      return { first: null, all: [] };
+    }
+
+    if (normalized.startsWith("UPDATE user_integrations SET spreadsheet_name =")) {
+      const [name, synced, updated, id] = params;
+      const existing = store.user_integrations.get(String(id));
+      if (existing) {
+        store.user_integrations.set(String(id), {
+          ...existing,
+          spreadsheet_name: name,
           last_synced_at: synced,
           updated_at: updated,
         });

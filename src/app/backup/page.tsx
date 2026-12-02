@@ -473,7 +473,7 @@ export default function BackupRestorePage() {
                     className="mt-0.5 h-4 w-4 accent-[#2563EB]"
                   />
                   <span>
-                    Saya mengerti file ini berasal dari akun berbeda dan tetap ingin mengimpor data ke workspace saat ini.
+                    Saya mengerti file ini berasal dari sumber/toko berbeda dan tetap ingin memulihkan data ke toko saat ini.
                   </span>
                 </label>
               )}
@@ -533,7 +533,7 @@ export default function BackupRestorePage() {
       <ConfirmDialog
         open={confirmRestore}
         title="Konfirmasi Restore Database (Replace All)"
-        description="Seluruh data workspace saat ini akan diganti dengan isi file backup. Sistem otomatis membuat backup sebelum restore sebagai pengaman."
+        description="Seluruh data inventaris toko saat ini akan diganti dengan isi file backup. Sistem otomatis membuat backup sebelum restore sebagai pengaman."
         confirmLabel="Ya, Pulihkan Data"
         variant="danger"
         busy={restoring}

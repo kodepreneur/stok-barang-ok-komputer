@@ -104,7 +104,7 @@ export async function POST(request: NextRequest) {
         env: ctx.env,
         integrationRow: ctx.integrationRow,
         userEmail: ctx.user.email,
-        userSub: ctx.user.google_sub,
+        userSub: ctx.workspaceId,
       });
       return NextResponse.json({
         ok: true,
@@ -112,7 +112,7 @@ export async function POST(request: NextRequest) {
         message:
           repair.repairedSheets.length > 0
             ? `Worksheet yang hilang berhasil dipulihkan: ${repair.repairedSheets.join(", ")}`
-            : "Struktur 15 worksheet spreadsheet valid dan sinkron.",
+            : "Struktur skema database toko valid dan sinkron.",
       });
     }
 
@@ -125,8 +125,8 @@ export async function POST(request: NextRequest) {
           seedSampleComputerInventory(workbook, ctx.user.email);
           appendAuditLog(workbook, {
             action: "SAMPLE_DATA_SEED",
-            entity_type: "WORKSPACE",
-            entity_id: ctx.user.google_sub,
+            entity_type: "STORE",
+            entity_id: ctx.workspaceId,
             summary: "Memuat data contoh produk dan transaksi toko komputer",
             actor_email: ctx.user.email,
           });
@@ -136,7 +136,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({
         ok: true,
         syncedAt,
-        message: "Data contoh toko komputer berhasil ditambahkan ke workspace.",
+        message: "Data contoh toko komputer berhasil ditambahkan ke inventaris toko.",
       });
     }
 

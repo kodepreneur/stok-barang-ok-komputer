@@ -16,7 +16,12 @@ import {
 } from "../inventory-engine";
 import { createInitialWorkbook } from "../sheets-schema";
 import { extractSpreadsheetId } from "../spreadsheet-driver";
-import { provisionOrLoadGoogleUser } from "../workspace-service";
+import { getMemoryStore } from "../db";
+import {
+  SINGLE_STORE_WORKSPACE_ID,
+  getSingleStoreStatus,
+  provisionOrLoadNeonUser,
+} from "../workspace-service";
 import { generateWorkbookXlsx } from "../xlsx-exporter";
 
 test("SKU uniqueness, incoming/outgoing stock, serial tracking, and negative stock guard", () => {
@@ -274,46 +279,54 @@ test("Backup JSON, validation, restore with pre-restore backup, and XLSX export"
   assert.equal(xlsxBytes[1], 0x4b);
 });
 
-test("Multi-account Gmail isolation & spreadsheet ID extraction", async () => {
+test("Single-tenant single-branch shared store workspace & spreadsheet ID extraction", async () => {
   assert.equal(
     extractSpreadsheetId("https://docs.google.com/spreadsheets/d/1AbCdEfGhIjK_12345/edit#gid=0"),
     "1AbCdEfGhIjK_12345"
   );
   assert.equal(extractSpreadsheetId("1RawSpreadsheetId999"), "1RawSpreadsheetId999");
 
-  const accountA = await provisionOrLoadGoogleUser({
-    googleSub: "google-sub-alpha",
-    email: "toko.alpha@gmail.com",
-    name: "Toko Alpha",
-    avatar: "",
-    mode: "neon_postgres",
-    withSampleData: false,
-  });
+  const mem = getMemoryStore();
+  mem.users.clear();
+  mem.user_integrations.clear();
+  mem.workbooks.clear();
 
-  const accountB = await provisionOrLoadGoogleUser({
-    googleSub: "google-sub-beta",
-    email: "toko.beta@gmail.com",
-    name: "Toko Beta",
-    avatar: "",
-    mode: "neon_postgres",
+  const beforeInit = await getSingleStoreStatus();
+  assert.equal(beforeInit.storeInitialized, false);
+
+  const owner = await provisionOrLoadNeonUser({
+    authSub: "auth-sub-owner",
+    email: "owner@okcomputer.id",
+    name: "Pemilik Toko",
+    storeName: "OK Computer Pusat",
     withSampleData: true,
   });
 
-  assert.notEqual(accountA.user.id, accountB.user.id);
-  assert.notEqual(accountA.integration.spreadsheet_id, accountB.integration.spreadsheet_id);
+  assert.equal(owner.isFirstTime, true);
+  assert.equal(owner.integration.user_id, SINGLE_STORE_WORKSPACE_ID);
+  assert.equal(owner.integration.spreadsheet_name, "OK Computer Pusat");
 
-  // Returning user with same google_sub reconnects to the exact same spreadsheet_id
-  const accountAReturn = await provisionOrLoadGoogleUser({
-    googleSub: "google-sub-alpha",
-    email: "toko.alpha.renamed@gmail.com",
-    name: "Toko Alpha Baru",
-    avatar: "",
-    mode: "neon_postgres",
+  const afterInit = await getSingleStoreStatus();
+  assert.equal(afterInit.storeInitialized, true);
+  assert.equal(afterInit.storeName, "OK Computer Pusat");
+
+  // Second staff account joins the exact same single store & single branch
+  const staff = await provisionOrLoadNeonUser({
+    authSub: "auth-sub-staff",
+    email: "kasir@okcomputer.id",
+    name: "Staff Kasir",
+    storeName: "Toko Lain Yang Harus Diabaikan",
+    withSampleData: false,
   });
 
-  assert.equal(accountAReturn.user.id, accountA.user.id);
-  assert.equal(
-    accountAReturn.integration.spreadsheet_id,
-    accountA.integration.spreadsheet_id
-  );
+  assert.equal(staff.isFirstTime, false);
+  assert.notEqual(owner.user.id, staff.user.id);
+  assert.equal(staff.integration.user_id, SINGLE_STORE_WORKSPACE_ID);
+  assert.equal(staff.integration.spreadsheet_id, owner.integration.spreadsheet_id);
+  assert.equal(staff.integration.spreadsheet_name, "OK Computer Pusat");
+
+  // Shared workbook contains the store's products
+  const sharedWb = mem.workbooks.get(SINGLE_STORE_WORKSPACE_ID);
+  assert.ok(sharedWb);
+  assert.equal(sharedWb.products.length, 6);
 });

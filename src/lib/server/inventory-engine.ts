@@ -1090,7 +1090,7 @@ export function validateBackupPayload(
 
   if (backupOwnerEmail && !ownerMatch) {
     warnings.push(
-      `Backup ini dibuat dari akun berbeda (${backupOwnerEmail}). Pastikan Anda benar-benar ingin mengimpor data ke workspace ${currentOwnerEmail}.`
+      `Backup ini dibuat oleh pemilik/sumber berbeda (${backupOwnerEmail}). Pastikan Anda benar-benar ingin memulihkan data ke toko ini (${currentOwnerEmail}).`
     );
   }
 
@@ -1170,7 +1170,7 @@ export function applyBackupRestore(
   }
   if (!validation.ownerMatch && !options.allowCrossAccountImport) {
     throw new DomainError(
-      "Backup berasal dari akun Google yang berbeda. Centang konfirmasi impor lintas akun untuk melanjutkan."
+      "Backup berasal dari pemilik/sumber yang berbeda. Centang konfirmasi impor dari sumber berbeda untuk melanjutkan."
     );
   }
 

@@ -60,6 +60,9 @@ export async function GET() {
     }
 
     return NextResponse.json({
+      tenantMode: "single_tenant_single_branch",
+      workspaceId: ctx.workspaceId,
+      storeName: String(ctx.integrationRow.spreadsheet_name || "OK Computer"),
       branch: process.env.NEON_BRANCH || "production",
       branchId: process.env.NEON_BRANCH_ID || "",
       services: {

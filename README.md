@@ -4,8 +4,8 @@ Aplikasi manajemen stok toko komputer **mobile-first (PWA)** berbahasa Indonesia
 
 ## Fitur Utama (Sesuai PRD v1.0)
 
-- **Autentikasi Terkelola** melalui **Neon Auth** dan dukungan mode penyimpanan relasional di **Neon Postgres** (serta mode fallback memori lokal untuk pengujian offline).
-- **1 Akun Google = 1 Google Spreadsheet** (otomatis membuat 15 worksheet saat login pertama: `_CONFIG`, `CATEGORIES`, `UNITS`, `PRODUCTS`, `PRODUCT_SERIALS`, `STOCK_IN`, `STOCK_IN_ITEMS`, `STOCK_OUT`, `STOCK_OUT_ITEMS`, `STOCK_OPNAME`, `STOCK_OPNAME_ITEMS`, `STOCK_ADJUSTMENTS`, `STOCK_MOVEMENTS`, `AUDIT_LOGS`, `BACKUP_LOGS`).
+- **Autentikasi Terkelola (Single-Tenant, Single-Branch)** melalui **Neon Auth** untuk 1 toko komputer tunggal (1 cabang) dengan penyimpanan relasional terpadu di **Neon Postgres** (serta mode fallback memori lokal untuk pengujian offline).
+- **1 Toko Komputer Tunggal (15 Entitas Inventaris)**: Seluruh akun staf/pemilik yang masuk berbagi inventaris toko yang sama (`_CONFIG`, `CATEGORIES`, `UNITS`, `PRODUCTS`, `PRODUCT_SERIALS`, `STOCK_IN`, `STOCK_IN_ITEMS`, `STOCK_OUT`, `STOCK_OUT_ITEMS`, `STOCK_OPNAME`, `STOCK_OPNAME_ITEMS`, `STOCK_ADJUSTMENTS`, `STOCK_MOVEMENTS`, `AUDIT_LOGS`, `BACKUP_LOGS`) dengan jejak audit per pengguna (`created_by` / `actor_email`).
 - **Beranda (Dashboard)** dengan filter periode (`Hari ini`, `7 Hari Terakhir`, `Bulan Ini`, `Bulan Lalu`, `Pilih Periode`), grafik masuk vs keluar, peringatan `Stok Menipis` / `Stok Habis`, dan aktivitas terakhir.
 - **Data Barang, Kategori & Satuan** dengan pencarian (nama, SKU, barcode, merek, model), pemindai barcode kamera, spesifikasi hardware komputer opsional, serta pelacakan nomor seri (`PRODUCT_SERIALS`).
 - **Barang Masuk & Barang Keluar** multi-item, validasi stok negatif, validasi nomor seri, draft lokal otomatis, kunci idempotensi (anti-duplikasi), cetak ringkasan, serta pembatalan via **jurnal reversal**.

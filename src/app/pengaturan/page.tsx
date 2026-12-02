@@ -50,6 +50,7 @@ export default function PengaturanPage() {
     setSyncing,
     setSynced,
     setSyncFailed,
+    refreshSession,
     showToast,
     logout,
   } = useWorkspace();
@@ -130,7 +131,8 @@ export default function PengaturanPage() {
       if (!res.ok) throw new Error(data.error || "Gagal menyimpan pengaturan.");
       setConfig(data.config);
       setSynced(data.syncedAt);
-      showToast("success", "Pengaturan workspace berhasil disimpan.");
+      await refreshSession();
+      showToast("success", "Pengaturan toko berhasil disimpan.");
     } catch (err) {
       const msg = err instanceof Error ? err.message : "Gagal menyimpan.";
       setSyncFailed(msg);
@@ -170,7 +172,7 @@ export default function PengaturanPage() {
   return (
     <AppShell
       title="Pengaturan"
-      subtitle="Konfigurasi akun Neon Auth, status backend Neon, dan aturan inventaris toko"
+      subtitle="Konfigurasi akun, status backend Neon, dan aturan inventaris toko tunggal"
       onRetrySync={loadSettings}
     >
       {loading || !config ? (
@@ -205,13 +207,19 @@ export default function PengaturanPage() {
 
               <dl className="mt-4 space-y-1.5 rounded-xl border border-slate-100 bg-slate-50 p-3 text-xs">
                 <div className="flex justify-between gap-2">
-                  <dt className="text-slate-500">Workspace</dt>
-                  <dd className="font-semibold text-slate-900">
-                    {integration?.spreadsheet_name}
+                  <dt className="text-slate-500">Mode Aplikasi</dt>
+                  <dd className="font-semibold text-[#1562D8]">
+                    Toko Tunggal (1 Cabang)
                   </dd>
                 </div>
                 <div className="flex justify-between gap-2">
-                  <dt className="text-slate-500">ID Workspace</dt>
+                  <dt className="text-slate-500">Nama Toko</dt>
+                  <dd className="font-semibold text-slate-900">
+                    {config.store_name || integration?.spreadsheet_name}
+                  </dd>
+                </div>
+                <div className="flex justify-between gap-2">
+                  <dt className="text-slate-500">ID Toko</dt>
                   <dd className="font-mono text-slate-700">
                     {integration?.spreadsheet_id}
                   </dd>
@@ -260,7 +268,7 @@ export default function PengaturanPage() {
                     Status Layanan Neon
                   </h2>
                   <p className="text-xs text-slate-500">
-                    Branch: <span className="font-mono font-semibold">{neonStatus?.branch || "production"}</span>{" "}
+                    Database Branch: <span className="font-mono font-semibold">{neonStatus?.branch || "production"}</span>{" "}
                     {neonStatus?.branchId ? `(${neonStatus.branchId})` : ""}
                   </p>
                 </div>

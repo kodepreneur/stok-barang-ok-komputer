@@ -16,7 +16,7 @@ export async function GET() {
     const ctx = await requireWorkspaceContext();
     const objects = await listWorkspaceObjects({
       db: ctx.db,
-      userId: ctx.user.id,
+      userId: ctx.workspaceId,
       entityType: "backup",
     });
 
@@ -24,7 +24,7 @@ export async function GET() {
       objects.map(async (obj) => {
         const { presignedUrl } = await getAuthorizedPresignedUrl({
           db: ctx.db,
-          userId: ctx.user.id,
+          userId: ctx.workspaceId,
           objectKey: obj.object_key,
         });
         return {
@@ -56,13 +56,13 @@ export async function POST() {
 
         const uploaded = await uploadWorkspaceObject({
           db: ctx.db,
-          userId: ctx.user.id,
+          userId: ctx.workspaceId,
           folder: "backups",
           fileName,
           contentType: "application/json",
           body: bytes,
           entityType: "backup",
-          entityId: ctx.user.id,
+          entityId: ctx.workspaceId,
         });
 
         const now = new Date().toISOString();

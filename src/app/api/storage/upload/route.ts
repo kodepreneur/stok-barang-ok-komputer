@@ -39,7 +39,7 @@ export async function POST(request: NextRequest) {
 
     const uploaded = await uploadWorkspaceObject({
       db: ctx.db,
-      userId: ctx.user.id,
+      userId: ctx.workspaceId,
       folder: "products",
       fileName: file.name || "product-image.png",
       contentType: file.type,

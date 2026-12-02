@@ -79,6 +79,8 @@ function getStockStatus(currentStock: number, minimumStock: number) {
   return "Stok Aman";
 }
 
+const SINGLE_STORE_WORKSPACE_ID = "single-store";
+
 const app = new Hono<{ Variables: { authUserId: string } }>();
 
 app.use(
@@ -96,6 +98,7 @@ app.get("/health", async (c) => {
     ok: Boolean(dbCheck),
     service: "neon-functions",
     slug: "inventory",
+    tenantMode: "single_tenant_single_branch",
     branch: process.env.NEON_BRANCH || "unknown",
     branchId: process.env.NEON_BRANCH_ID || "unknown",
     postgresConnected: Boolean(dbCheck),
@@ -130,15 +133,8 @@ app.use("/api/*", async (c, next) => {
   }
 });
 
-async function loadUserRelationalWorkspace(authUserId: string) {
-  const userRes = await pool.query(
-    "SELECT id, google_sub, email, name FROM users WHERE google_sub = $1 LIMIT 1",
-    [authUserId]
-  );
-  const userRow = userRes.rows[0] as Record<string, unknown> | undefined;
-  if (!userRow) return null;
-
-  const userId = toStr(userRow.id);
+async function loadSingleStoreWorkspace() {
+  const userId = SINGLE_STORE_WORKSPACE_ID;
   const todayStr = new Date().toISOString().slice(0, 10);
   const [
     integRes,
@@ -285,10 +281,9 @@ async function loadUserRelationalWorkspace(authUserId: string) {
 }
 
 app.get("/api/dashboard", async (c) => {
-  const authUserId = c.get("authUserId");
-  const ws = await loadUserRelationalWorkspace(authUserId);
+  const ws = await loadSingleStoreWorkspace();
   if (!ws) {
-    return c.json({ error: "Workspace belum diinisialisasi." }, 404);
+    return c.json({ error: "Inventaris toko belum diinisialisasi." }, 404);
   }
 
   const period = c.req.query("period") || "7d";
@@ -370,6 +365,7 @@ app.get("/api/dashboard", async (c) => {
 
   return c.json({
     source: "neon-function",
+    tenantMode: "single_tenant_single_branch",
     storageModel: "relational_tables",
     branch: process.env.NEON_BRANCH || "production",
     period,

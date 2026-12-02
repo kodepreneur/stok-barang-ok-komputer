@@ -230,7 +230,7 @@ export function createInitialWorkbook(params: {
 
   const config: WorkspaceConfig = {
     schema_version: SCHEMA_VERSION,
-    store_name: params.storeName || "Toko Komputer Nusantara",
+    store_name: params.storeName || "OK Computer",
     timezone: "Asia/Jakarta",
     date_format: "DD/MM/YYYY",
     prefix_in: "IN",
@@ -265,9 +265,9 @@ export function createInitialWorkbook(params: {
       {
         id: crypto.randomUUID(),
         action: "WORKSPACE_INIT",
-        entity_type: "WORKSPACE",
+        entity_type: "STORE",
         entity_id: params.ownerSub,
-        summary: "Workspace dan template 15 worksheet berhasil diinisialisasi.",
+        summary: "Database inventaris toko komputer tunggal berhasil diinisialisasi.",
         actor_email: params.ownerEmail,
         created_at: now,
       },
