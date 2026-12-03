@@ -1,12 +1,15 @@
 import { NextRequest, NextResponse } from "next/server";
 import { functionBaseUrl } from "@neon/env";
+import { getPostgresPool } from "@/lib/server/db";
 import { computeProductBalances } from "@/lib/server/inventory-engine";
+import { readDashboardWorkbookFromPostgres } from "@/lib/server/postgres-store";
 import {
   getNeonAuthBearerToken,
   handleApiError,
   readWorkspaceWorkbook,
   requireWorkspaceContext,
 } from "@/lib/server/workspace-service";
+import { UserIntegration, WorkbookData } from "@/lib/types/inventory";
 
 function resolveDateRange(
   period: string,
@@ -36,43 +39,83 @@ function resolveDateRange(
 
 export async function GET(request: NextRequest) {
   try {
-    await requireWorkspaceContext();
+    const ctx = await requireWorkspaceContext();
 
     const period = request.nextUrl.searchParams.get("period") || "7d";
     const start = request.nextUrl.searchParams.get("start");
     const end = request.nextUrl.searchParams.get("end");
 
-    const token = await getNeonAuthBearerToken();
-    const hasFunctionHost = Boolean(process.env.NEON_FUNCTION_HOST_SUFFIX);
-    if (token && hasFunctionHost) {
-      try {
-        const baseUrl = functionBaseUrl("inventory");
-        const targetUrl = new URL(`${baseUrl}/api/dashboard`);
-        targetUrl.searchParams.set("period", period);
-        if (start) targetUrl.searchParams.set("start", start);
-        if (end) targetUrl.searchParams.set("end", end);
+    const useRemoteFunction =
+      process.env.NEON_FUNCTION_ENABLED === "true" &&
+      Boolean(process.env.NEON_FUNCTION_HOST_SUFFIX);
+    if (useRemoteFunction) {
+      const token = await getNeonAuthBearerToken();
+      if (token) {
+        try {
+          const baseUrl = functionBaseUrl("inventory");
+          const targetUrl = new URL(`${baseUrl}/api/dashboard`);
+          targetUrl.searchParams.set("period", period);
+          if (start) targetUrl.searchParams.set("start", start);
+          if (end) targetUrl.searchParams.set("end", end);
 
-        const res = await fetch(targetUrl.toString(), {
-          method: "GET",
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-          cache: "no-store",
-        });
-
-        const data = (await res.json().catch(() => ({}))) as Record<string, unknown>;
-        if (res.ok && data.tenantMode === "single_tenant_single_branch") {
-          return NextResponse.json({
-            ...data,
-            functionUrl: baseUrl,
+          const res = await fetch(targetUrl.toString(), {
+            method: "GET",
+            headers: {
+              Authorization: `Bearer ${token}`,
+            },
+            cache: "no-store",
           });
+
+          const data = (await res.json().catch(() => ({}))) as Record<string, unknown>;
+          if (res.ok && data.tenantMode === "single_tenant_single_branch") {
+            return NextResponse.json({
+              ...data,
+              functionUrl: baseUrl,
+            });
+          }
+        } catch {
+          // Fall through to local single-store computation if Neon Function is unreachable
         }
-      } catch {
-        // Fall through to local single-store computation if Neon Function is unreachable
       }
     }
 
-    const { workbook, integration } = await readWorkspaceWorkbook();
+    const todayStr = new Date().toISOString().slice(0, 10);
+    const pgPool = getPostgresPool();
+    let workbook: WorkbookData | null = null;
+    let integration: UserIntegration | null = null;
+
+    if (pgPool && String(ctx.integrationRow.storage_mode || "") !== "google_sheets") {
+      workbook = await readDashboardWorkbookFromPostgres(
+        pgPool,
+        ctx.workspaceId,
+        {
+          email: ctx.user.email,
+          sub: ctx.workspaceId,
+          storeName: String(ctx.integrationRow.spreadsheet_name || "OK Computer"),
+        },
+        todayStr
+      );
+      if (workbook) {
+        integration = {
+          id: String(ctx.integrationRow.id),
+          user_id: ctx.workspaceId,
+          provider: String(ctx.integrationRow.provider || "neon_postgres"),
+          spreadsheet_id: String(ctx.integrationRow.spreadsheet_id),
+          spreadsheet_name: String(ctx.integrationRow.spreadsheet_name),
+          storage_mode: "neon_postgres",
+          last_synced_at: ctx.integrationRow.last_synced_at
+            ? String(ctx.integrationRow.last_synced_at)
+            : new Date().toISOString(),
+        };
+      }
+    }
+
+    if (!workbook || !integration) {
+      const full = await readWorkspaceWorkbook(ctx);
+      workbook = full.workbook;
+      integration = full.integration;
+    }
+
     const { startDate, endDate } = resolveDateRange(period, start, end);
 
     const allProducts = computeProductBalances(workbook).filter((p) => !p.deleted_at);
@@ -101,7 +144,6 @@ export async function GET(request: NextRequest) {
       .filter((m) => m.movement_type === "OUT")
       .reduce((acc, m) => acc + Number(m.quantity_out || 0), 0);
 
-    const todayStr = new Date().toISOString().slice(0, 10);
     const todayMovements = workbook.stock_movements.filter(
       (m) => m.transaction_date.slice(0, 10) === todayStr
     );

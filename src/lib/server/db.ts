@@ -348,6 +348,8 @@ export function getPostgresPool(): Pool | null {
     globalForDb.__stokPgPool = new Pool({
       connectionString,
       max: 5,
+      idleTimeoutMillis: 30_000,
+      connectionTimeoutMillis: 10_000,
     });
     globalForDb.__stokPgPool.on("error", (err) => {
       console.error("[pg pool idle error]", err);
@@ -356,20 +358,49 @@ export function getPostgresPool(): Pool | null {
   return globalForDb.__stokPgPool;
 }
 
-async function ensurePostgresSchema(): Promise<void> {
+const REQUIRED_SCHEMA_TABLES = [
+  "users",
+  "user_integrations",
+  "workspace_configs",
+  "categories",
+  "units",
+  "products",
+  "product_serials",
+  "stock_in",
+  "stock_in_items",
+  "stock_out",
+  "stock_out_items",
+  "stock_opname",
+  "stock_opname_items",
+  "stock_adjustments",
+  "stock_movements",
+  "audit_logs",
+  "backup_logs",
+  "idempotency_keys",
+  "storage_objects",
+];
+
+const SCHEMA_READY_SQL = `SELECT (${REQUIRED_SCHEMA_TABLES.map(
+  (t) => `to_regclass('public.${t}') IS NOT NULL`
+).join(" AND ")}) AS ready`;
+
+async function ensurePostgresSchema(pool: Pool): Promise<void> {
   if (globalForDb.__stokSchemaPromise) {
     return globalForDb.__stokSchemaPromise;
   }
 
-  const migrationUrl = process.env.DATABASE_URL_UNPOOLED || process.env.DATABASE_URL;
-  if (!migrationUrl) return;
-
   globalForDb.__stokSchemaPromise = (async () => {
+    const check = await pool.query<{ ready: boolean }>(SCHEMA_READY_SQL);
+    if (check.rows[0]?.ready) {
+      return;
+    }
+
+    const migrationUrl = process.env.DATABASE_URL_UNPOOLED || process.env.DATABASE_URL;
+    if (!migrationUrl) return;
+
     const ddlPool = new Pool({ connectionString: migrationUrl, max: 1 });
     try {
-      for (const stmt of SCHEMA_STATEMENTS) {
-        await ddlPool.query(stmt);
-      }
+      await ddlPool.query(SCHEMA_STATEMENTS.join(";\n"));
     } finally {
       await ddlPool.end();
     }
@@ -642,7 +673,7 @@ function createMemoryDb(): DatabaseLike {
 export async function getRuntimeContext(): Promise<RuntimeContext> {
   const pool = getPostgresPool();
   if (pool) {
-    await ensurePostgresSchema();
+    await ensurePostgresSchema(pool);
     return {
       db: createPostgresAdapter(pool),
       env: process.env as Record<string, unknown>,

@@ -20,6 +20,11 @@ interface WorkspaceContextValue {
   setSyncing: () => void;
   setSynced: (syncedAt?: string) => void;
   setSyncFailed: (message: string) => void;
+  hydrateSession: (payload: {
+    user: AuthUser;
+    integration?: UserIntegration | null;
+    storeName?: string;
+  }) => void;
   refreshSession: () => Promise<void>;
   logout: () => Promise<void>;
   toast: { type: "success" | "error" | "info"; message: string } | null;
@@ -59,6 +64,29 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
     const timer = setTimeout(() => setToast(null), 4500);
     return () => clearTimeout(timer);
   }, [toast]);
+
+  const hydrateSession = useCallback(
+    (payload: {
+      user: AuthUser;
+      integration?: UserIntegration | null;
+      storeName?: string;
+    }) => {
+      setAuthenticated(true);
+      setStoreInitialized(true);
+      setUser(payload.user);
+      if (payload.integration !== undefined) {
+        setIntegration(payload.integration);
+      }
+      if (payload.storeName) {
+        setStoreName(payload.storeName);
+      } else if (payload.integration?.spreadsheet_name) {
+        setStoreName(payload.integration.spreadsheet_name);
+      }
+      setSyncState("synced");
+      setLoading(false);
+    },
+    []
+  );
 
   const refreshSession = useCallback(async () => {
     try {
@@ -179,6 +207,7 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
         setSyncing,
         setSynced,
         setSyncFailed,
+        hydrateSession,
         refreshSession,
         logout,
         toast,

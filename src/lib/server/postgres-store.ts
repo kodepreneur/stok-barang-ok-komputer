@@ -308,6 +308,217 @@ export async function readWorkbookFromPostgres(
   };
 }
 
+/**
+ * Lightweight dashboard reader: skips audit_logs, backup_logs, and line-item tables,
+ * and filters today's transaction headers directly in SQL.
+ */
+export async function readDashboardWorkbookFromPostgres(
+  db: Queryable,
+  userId: string,
+  fallbackOwner: { email: string; sub: string; storeName?: string },
+  todayStr: string
+): Promise<WorkbookData | null> {
+  const [
+    cfgRes,
+    catRes,
+    unitRes,
+    prodRes,
+    serialRes,
+    movRes,
+    todayInRes,
+    todayOutRes,
+    todayOpnRes,
+  ] = await Promise.all([
+    db.query("SELECT * FROM workspace_configs WHERE user_id = $1 LIMIT 1", [userId]),
+    db.query("SELECT id, name, status FROM categories WHERE user_id = $1", [userId]),
+    db.query("SELECT id, name, symbol, status FROM units WHERE user_id = $1", [userId]),
+    db.query(
+      "SELECT * FROM products WHERE user_id = $1 AND deleted_at = '' ORDER BY created_at DESC, id ASC",
+      [userId]
+    ),
+    db.query(
+      "SELECT id, product_id, status FROM product_serials WHERE user_id = $1 AND status = 'IN_STOCK'",
+      [userId]
+    ),
+    db.query(
+      "SELECT * FROM stock_movements WHERE user_id = $1 ORDER BY created_at ASC, id ASC",
+      [userId]
+    ),
+    db.query(
+      "SELECT id, transaction_date, status FROM stock_in WHERE user_id = $1 AND status = 'POSTED' AND LEFT(transaction_date, 10) = $2",
+      [userId, todayStr]
+    ),
+    db.query(
+      "SELECT id, transaction_date, status FROM stock_out WHERE user_id = $1 AND status = 'POSTED' AND LEFT(transaction_date, 10) = $2",
+      [userId, todayStr]
+    ),
+    db.query(
+      "SELECT id, opname_date, status FROM stock_opname WHERE user_id = $1 AND status <> 'Cancelled' AND LEFT(opname_date, 10) = $2",
+      [userId, todayStr]
+    ),
+  ]);
+
+  const cfgRow = cfgRes.rows[0] as Record<string, unknown> | undefined;
+  if (!cfgRow) return null;
+
+  const fallback = createInitialWorkbook({
+    ownerEmail: fallbackOwner.email,
+    ownerSub: fallbackOwner.sub,
+    storeName: fallbackOwner.storeName,
+    withSampleData: false,
+  });
+
+  const config: WorkspaceConfig = {
+    schema_version: toStr(cfgRow.schema_version, fallback.config.schema_version),
+    store_name: toStr(cfgRow.store_name, fallback.config.store_name),
+    timezone: toStr(cfgRow.timezone, "Asia/Jakarta"),
+    date_format: toStr(cfgRow.date_format, "DD/MM/YYYY"),
+    prefix_in: toStr(cfgRow.prefix_in, "IN"),
+    prefix_out: toStr(cfgRow.prefix_out, "OUT"),
+    prefix_opname: toStr(cfgRow.prefix_opname, "OPN"),
+    default_min_stock: toNum(cfgRow.default_min_stock, 3),
+    allow_negative_stock: toBool(cfgRow.allow_negative_stock, false),
+    default_unit_id: toStr(cfgRow.default_unit_id, fallback.config.default_unit_id),
+    default_track_serial: toBool(cfgRow.default_track_serial, false),
+    stock_alert_enabled: toBool(cfgRow.stock_alert_enabled, true),
+    owner_email: toStr(cfgRow.owner_email, fallbackOwner.email),
+    owner_sub: toStr(cfgRow.owner_sub, fallbackOwner.sub),
+    created_at: toStr(cfgRow.created_at, fallback.config.created_at),
+    updated_at: toStr(cfgRow.updated_at, fallback.config.updated_at),
+  };
+
+  const categories: CategoryRecord[] = catRes.rows.map((r) => ({
+    id: toStr(r.id),
+    name: toStr(r.name),
+    description: "",
+    status: r.status === "Inactive" ? "Inactive" : "Active",
+    created_at: "",
+    updated_at: "",
+  }));
+
+  const units: UnitRecord[] = unitRes.rows.map((r) => ({
+    id: toStr(r.id),
+    name: toStr(r.name),
+    symbol: toStr(r.symbol),
+    status: r.status === "Inactive" ? "Inactive" : "Active",
+    created_at: "",
+    updated_at: "",
+  }));
+
+  const products: ProductRecord[] = prodRes.rows.map((r) => ({
+    id: toStr(r.id),
+    sku: toStr(r.sku),
+    barcode: toStr(r.barcode),
+    name: toStr(r.name),
+    category_id: toStr(r.category_id),
+    brand: toStr(r.brand),
+    model: toStr(r.model),
+    specifications: toStr(r.specifications),
+    unit_id: toStr(r.unit_id),
+    minimum_stock: toNum(r.minimum_stock, 0),
+    storage_location: toStr(r.storage_location),
+    track_serial_number: toBool(r.track_serial_number, false),
+    warranty_period: toStr(r.warranty_period),
+    image_url: toStr(r.image_url),
+    description: toStr(r.description),
+    status: r.status === "Inactive" ? "Inactive" : "Active",
+    created_at: toStr(r.created_at),
+    updated_at: toStr(r.updated_at),
+    deleted_at: toStr(r.deleted_at),
+  }));
+
+  const product_serials: ProductSerialRecord[] = serialRes.rows.map((r) => ({
+    id: toStr(r.id),
+    product_id: toStr(r.product_id),
+    serial_number: "",
+    status: "IN_STOCK",
+    stock_in_id: "",
+    stock_out_id: "",
+    notes: "",
+    created_at: "",
+    updated_at: "",
+  }));
+
+  const stock_movements: StockMovementRecord[] = movRes.rows.map((r) => ({
+    id: toStr(r.id),
+    product_id: toStr(r.product_id),
+    reference_type: (toStr(r.reference_type) as StockMovementRecord["reference_type"]) || "STOCK_IN",
+    reference_id: toStr(r.reference_id),
+    reference_number: toStr(r.reference_number),
+    movement_type: (toStr(r.movement_type) as StockMovementRecord["movement_type"]) || "IN",
+    quantity_in: toNum(r.quantity_in, 0),
+    quantity_out: toNum(r.quantity_out, 0),
+    balance_after: toNum(r.balance_after, 0),
+    transaction_date: toStr(r.transaction_date),
+    notes: toStr(r.notes),
+    created_at: toStr(r.created_at),
+    created_by: toStr(r.created_by),
+  }));
+
+  const stock_in: StockInRecord[] = todayInRes.rows.map((r) => ({
+    id: toStr(r.id),
+    transaction_number: "",
+    transaction_date: toStr(r.transaction_date),
+    supplier_name: "",
+    reference_number: "",
+    notes: "",
+    status: "POSTED",
+    reversed_by: "",
+    reversed_at: "",
+    created_by: "",
+    created_at: "",
+  }));
+
+  const stock_out: StockOutRecord[] = todayOutRes.rows.map((r) => ({
+    id: toStr(r.id),
+    transaction_number: "",
+    transaction_date: toStr(r.transaction_date),
+    outgoing_type: "Penjualan",
+    recipient: "",
+    reference_number: "",
+    notes: "",
+    status: "POSTED",
+    reversed_by: "",
+    reversed_at: "",
+    created_by: "",
+    created_at: "",
+  }));
+
+  const stock_opname: StockOpnameRecord[] = todayOpnRes.rows.map((r) => ({
+    id: toStr(r.id),
+    opname_number: "",
+    opname_name: "",
+    opname_date: toStr(r.opname_date),
+    scope_type: "ALL",
+    scope_category_ids: "[]",
+    status: (toStr(r.status) as StockOpnameRecord["status"]) || "Draft",
+    notes: "",
+    snapshot_at: "",
+    finalized_at: "",
+    created_by: "",
+    created_at: "",
+    updated_at: "",
+  }));
+
+  return {
+    config,
+    categories: categories.length > 0 ? categories : fallback.categories,
+    units: units.length > 0 ? units : fallback.units,
+    products,
+    product_serials,
+    stock_in,
+    stock_in_items: [],
+    stock_out,
+    stock_out_items: [],
+    stock_opname,
+    stock_opname_items: [],
+    stock_adjustments: [],
+    stock_movements,
+    audit_logs: [],
+    backup_logs: [],
+  };
+}
+
 async function replaceTableRows(
   client: Queryable,
   tableName: string,

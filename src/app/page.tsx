@@ -70,12 +70,13 @@ function ProductThumb({ item }: { item: ProductWithStock }) {
 
 function DashboardContent() {
   const searchParams = useSearchParams();
-  const { setSyncing, setSynced, setSyncFailed, showToast, authenticated } =
+  const { setSyncing, setSynced, setSyncFailed, showToast, authenticated, loading } =
     useWorkspace();
 
   const [period, setPeriod] = useState("7d");
   const [data, setData] = useState<DashboardPayload | null>(null);
   const [loadingData, setLoadingData] = useState(true);
+  const lastFetchedPeriodRef = React.useRef<string | null>(null);
 
   useEffect(() => {
     if (searchParams.get("setup") === "success") {
@@ -87,7 +88,7 @@ function DashboardContent() {
   }, [searchParams, showToast]);
 
   const loadDashboard = useCallback(async () => {
-    if (!authenticated) return;
+    if (!loading && !authenticated) return;
     setSyncing();
     setLoadingData(true);
     try {
@@ -95,6 +96,9 @@ function DashboardContent() {
       const res = await fetch(`/api/dashboard?${qs.toString()}`, {
         cache: "no-store",
       });
+      if (res.status === 401) {
+        return;
+      }
       const json = (await res.json()) as DashboardPayload & { error?: string };
       if (!res.ok) throw new Error(json.error || "Gagal memuat data beranda.");
       setData(json);
@@ -104,12 +108,14 @@ function DashboardContent() {
     } finally {
       setLoadingData(false);
     }
-  }, [authenticated, period, setSyncing, setSynced, setSyncFailed]);
+  }, [authenticated, loading, period, setSyncing, setSynced, setSyncFailed]);
 
   useEffect(() => {
-    const t = setTimeout(() => void loadDashboard(), 0);
-    return () => clearTimeout(t);
-  }, [loadDashboard]);
+    if (!loading && !authenticated) return;
+    if (lastFetchedPeriodRef.current === period) return;
+    lastFetchedPeriodRef.current = period;
+    void loadDashboard();
+  }, [authenticated, loading, period, loadDashboard]);
 
   const rawSeries = data?.chartSeries ?? [];
   const maxChartVal = Math.max(

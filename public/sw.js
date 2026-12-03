@@ -1,4 +1,4 @@
-const CACHE_NAME = "ok-computer-pwa-v2";
+const CACHE_NAME = "ok-computer-pwa-v3";
 const PRECACHE_URLS = [
   "/manifest.webmanifest",
   "/icons/icon-192x192.png",

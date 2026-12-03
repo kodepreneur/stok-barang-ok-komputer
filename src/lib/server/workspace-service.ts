@@ -131,6 +131,23 @@ export async function getSingleStoreStatus(): Promise<{
   };
 }
 
+function mapIntegrationRow(
+  integrationRow: Record<string, unknown>,
+  fallbackNow: string
+): UserIntegration {
+  return {
+    id: String(integrationRow.id),
+    user_id: SINGLE_STORE_WORKSPACE_ID,
+    provider: String(integrationRow.provider || "neon_postgres"),
+    spreadsheet_id: String(integrationRow.spreadsheet_id),
+    spreadsheet_name: String(integrationRow.spreadsheet_name),
+    storage_mode: "neon_postgres" as const,
+    last_synced_at: integrationRow.last_synced_at
+      ? String(integrationRow.last_synced_at)
+      : fallbackNow,
+  };
+}
+
 export async function provisionOrLoadNeonUser(params: {
   authSub: string;
   email: string;
@@ -141,21 +158,30 @@ export async function provisionOrLoadNeonUser(params: {
 }): Promise<{
   user: AuthUser;
   integration: UserIntegration;
+  integrationRow: Record<string, unknown>;
   isFirstTime: boolean;
 }> {
   const { db } = await getRuntimeContext();
   const now = new Date().toISOString();
+  const avatar = params.avatar ?? "";
 
-  const userRow = await db
-    .prepare("SELECT * FROM users WHERE google_sub = ?")
-    .bind(params.authSub)
-    .first<Record<string, unknown>>();
+  const [userRow, fastIntegrationRow] = await Promise.all([
+    db
+      .prepare("SELECT * FROM users WHERE google_sub = ?")
+      .bind(params.authSub)
+      .first<Record<string, unknown>>(),
+    db
+      .prepare("SELECT * FROM user_integrations WHERE user_id = ? AND provider = ?")
+      .bind(SINGLE_STORE_WORKSPACE_ID, "neon_postgres")
+      .first<Record<string, unknown>>(),
+  ]);
 
   let userId: string;
+  let userWritePromise: Promise<unknown> | null = null;
 
   if (!userRow) {
     userId = crypto.randomUUID();
-    await db
+    userWritePromise = db
       .prepare(
         "INSERT INTO users (id, google_sub, email, name, avatar, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)"
       )
@@ -164,117 +190,145 @@ export async function provisionOrLoadNeonUser(params: {
         params.authSub,
         params.email,
         params.name,
-        params.avatar ?? "",
+        avatar,
         now,
         now
       )
       .run();
   } else {
     userId = String(userRow.id);
-    await db
-      .prepare("UPDATE users SET email = ?, name = ?, avatar = ?, updated_at = ? WHERE id = ?")
-      .bind(params.email, params.name, params.avatar ?? "", now, userId)
-      .run();
+    const profileChanged =
+      String(userRow.email ?? "") !== params.email ||
+      String(userRow.name ?? "") !== params.name ||
+      String(userRow.avatar ?? "") !== avatar;
+    if (profileChanged) {
+      userWritePromise = db
+        .prepare("UPDATE users SET email = ?, name = ?, avatar = ?, updated_at = ? WHERE id = ?")
+        .bind(params.email, params.name, avatar, now, userId)
+        .run();
+    }
   }
 
-  // Single-tenant, single-branch: all authenticated users share the single canonical store workspace
-  const { integration, isFirstTime } = await serializeForWorkspace(
-    SINGLE_STORE_WORKSPACE_ID,
-    async () => {
-      let integrationRow = await db
-        .prepare("SELECT * FROM user_integrations WHERE user_id = ? AND provider = ?")
-        .bind(SINGLE_STORE_WORKSPACE_ID, "neon_postgres")
-        .first<Record<string, unknown>>();
+  let integrationResult: {
+    integration: UserIntegration;
+    integrationRow: Record<string, unknown>;
+    isFirstTime: boolean;
+  };
 
-      if (!integrationRow) {
-        integrationRow = await db
-          .prepare("SELECT * FROM user_integrations WHERE user_id = ?")
-          .bind(SINGLE_STORE_WORKSPACE_ID)
+  if (fastIntegrationRow) {
+    integrationResult = {
+      isFirstTime: false,
+      integrationRow: fastIntegrationRow,
+      integration: mapIntegrationRow(fastIntegrationRow, now),
+    };
+  } else {
+    // Single-tenant, single-branch: serialize initial store creation across concurrent logins
+    integrationResult = await serializeForWorkspace(
+      SINGLE_STORE_WORKSPACE_ID,
+      async () => {
+        let integrationRow = await db
+          .prepare("SELECT * FROM user_integrations WHERE user_id = ? AND provider = ?")
+          .bind(SINGLE_STORE_WORKSPACE_ID, "neon_postgres")
           .first<Record<string, unknown>>();
-      }
 
-      if (!integrationRow) {
-        await ensureSingleStoreAnchor(db, params.email, now);
-
-        const storeDisplayName = params.storeName?.trim() || SINGLE_STORE_DEFAULT_NAME;
-        const workspaceId = SINGLE_STORE_INTEGRATION_CODE;
-        const workspaceName = storeDisplayName;
-
-        const initialWorkbook = createInitialWorkbook({
-          ownerEmail: params.email,
-          ownerSub: SINGLE_STORE_WORKSPACE_ID,
-          storeName: storeDisplayName,
-          withSampleData: params.withSampleData ?? true,
-        });
-
-        const pgPool = getPostgresPool();
-        if (pgPool) {
-          await writeWorkbookToPostgres(pgPool, SINGLE_STORE_WORKSPACE_ID, initialWorkbook);
-        } else {
-          getMemoryStore().workbooks.set(SINGLE_STORE_WORKSPACE_ID, initialWorkbook);
+        if (!integrationRow) {
+          integrationRow = await db
+            .prepare("SELECT * FROM user_integrations WHERE user_id = ?")
+            .bind(SINGLE_STORE_WORKSPACE_ID)
+            .first<Record<string, unknown>>();
         }
 
-        const integrationId = crypto.randomUUID();
-        await db
-          .prepare(
-            `INSERT INTO user_integrations (id, user_id, provider, spreadsheet_id, spreadsheet_name, access_token_encrypted, refresh_token_encrypted, token_expires_at, last_synced_at, storage_mode, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-          )
-          .bind(
-            integrationId,
-            SINGLE_STORE_WORKSPACE_ID,
-            "neon_postgres",
-            workspaceId,
-            workspaceName,
-            "",
-            "",
-            "",
-            now,
-            "neon_postgres",
-            now,
-            now
-          )
-          .run();
+        if (!integrationRow) {
+          await ensureSingleStoreAnchor(db, params.email, now);
 
-        return {
-          isFirstTime: true,
-          integration: {
+          const storeDisplayName = params.storeName?.trim() || SINGLE_STORE_DEFAULT_NAME;
+          const workspaceId = SINGLE_STORE_INTEGRATION_CODE;
+          const workspaceName = storeDisplayName;
+
+          const initialWorkbook = createInitialWorkbook({
+            ownerEmail: params.email,
+            ownerSub: SINGLE_STORE_WORKSPACE_ID,
+            storeName: storeDisplayName,
+            withSampleData: params.withSampleData ?? true,
+          });
+
+          const pgPool = getPostgresPool();
+          if (pgPool) {
+            await writeWorkbookToPostgres(pgPool, SINGLE_STORE_WORKSPACE_ID, initialWorkbook);
+          } else {
+            getMemoryStore().workbooks.set(SINGLE_STORE_WORKSPACE_ID, initialWorkbook);
+          }
+
+          const integrationId = crypto.randomUUID();
+          await db
+            .prepare(
+              `INSERT INTO user_integrations (id, user_id, provider, spreadsheet_id, spreadsheet_name, access_token_encrypted, refresh_token_encrypted, token_expires_at, last_synced_at, storage_mode, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+            )
+            .bind(
+              integrationId,
+              SINGLE_STORE_WORKSPACE_ID,
+              "neon_postgres",
+              workspaceId,
+              workspaceName,
+              "",
+              "",
+              "",
+              now,
+              "neon_postgres",
+              now,
+              now
+            )
+            .run();
+
+          const createdRow: Record<string, unknown> = {
             id: integrationId,
             user_id: SINGLE_STORE_WORKSPACE_ID,
             provider: "neon_postgres",
             spreadsheet_id: workspaceId,
             spreadsheet_name: workspaceName,
-            storage_mode: "neon_postgres" as const,
+            access_token_encrypted: "",
+            refresh_token_encrypted: "",
+            token_expires_at: "",
             last_synced_at: now,
-          },
+            storage_mode: "neon_postgres",
+            created_at: now,
+            updated_at: now,
+          };
+
+          return {
+            isFirstTime: true,
+            integrationRow: createdRow,
+            integration: mapIntegrationRow(createdRow, now),
+          };
+        }
+
+        return {
+          isFirstTime: false,
+          integrationRow,
+          integration: mapIntegrationRow(integrationRow, now),
         };
       }
+    );
+  }
 
-      return {
-        isFirstTime: false,
-        integration: {
-          id: String(integrationRow.id),
-          user_id: SINGLE_STORE_WORKSPACE_ID,
-          provider: String(integrationRow.provider || "neon_postgres"),
-          spreadsheet_id: String(integrationRow.spreadsheet_id),
-          spreadsheet_name: String(integrationRow.spreadsheet_name),
-          storage_mode: "neon_postgres" as const,
-          last_synced_at: integrationRow.last_synced_at
-            ? String(integrationRow.last_synced_at)
-            : now,
-        },
-      };
-    }
-  );
+  if (userWritePromise) {
+    await userWritePromise;
+  }
 
   const user: AuthUser = {
     id: userId,
     google_sub: params.authSub,
     email: params.email,
     name: params.name,
-    avatar: params.avatar ?? "",
+    avatar,
   };
 
-  return { user, integration, isFirstTime };
+  return {
+    user,
+    integration: integrationResult.integration,
+    integrationRow: integrationResult.integrationRow,
+    isFirstTime: integrationResult.isFirstTime,
+  };
 }
 
 // Preserved helper for unit test compatibility
@@ -304,7 +358,10 @@ export async function provisionOrLoadGoogleUser(params: {
 }
 
 export async function requireWorkspaceContext(): Promise<WorkspaceSessionContext> {
-  const { data: session } = await auth.getSession();
+  const [{ data: session }, { db, env }] = await Promise.all([
+    auth.getSession(),
+    getRuntimeContext(),
+  ]);
   if (!session?.user) {
     throw new DomainError(
       "Sesi berakhir. Silakan masuk kembali dengan akun Neon Auth Anda.",
@@ -312,7 +369,6 @@ export async function requireWorkspaceContext(): Promise<WorkspaceSessionContext
     );
   }
 
-  const { db, env } = await getRuntimeContext();
   const provisioned = await provisionOrLoadNeonUser({
     authSub: session.user.id,
     email: session.user.email,
@@ -320,12 +376,7 @@ export async function requireWorkspaceContext(): Promise<WorkspaceSessionContext
     avatar: session.user.image || "",
   });
 
-  const integrationRow = await db
-    .prepare("SELECT * FROM user_integrations WHERE id = ?")
-    .bind(provisioned.integration.id)
-    .first<Record<string, unknown>>();
-
-  if (!integrationRow) {
+  if (!provisioned.integrationRow) {
     throw new DomainError("Workspace inventaris belum terhubung.", 404);
   }
 
@@ -334,12 +385,12 @@ export async function requireWorkspaceContext(): Promise<WorkspaceSessionContext
     env,
     user: provisioned.user,
     workspaceId: SINGLE_STORE_WORKSPACE_ID,
-    integrationRow,
+    integrationRow: provisioned.integrationRow,
   };
 }
 
-export async function readWorkspaceWorkbook() {
-  const ctx = await requireWorkspaceContext();
+export async function readWorkspaceWorkbook(existingCtx?: WorkspaceSessionContext) {
+  const ctx = existingCtx ?? (await requireWorkspaceContext());
   const { workbook, integration } = await readWorkbook({
     db: ctx.db,
     env: ctx.env,

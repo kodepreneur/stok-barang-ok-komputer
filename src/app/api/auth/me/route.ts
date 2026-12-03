@@ -1,6 +1,5 @@
 import { NextResponse } from "next/server";
 import {
-  getSessionPayload,
   getSingleStoreStatus,
   handleApiError,
   requireWorkspaceContext,
@@ -8,20 +7,6 @@ import {
 
 export async function GET() {
   try {
-    const session = await getSessionPayload();
-    if (!session) {
-      const storeStatus = await getSingleStoreStatus();
-      return NextResponse.json({
-        authenticated: false,
-        neonAuthEnabled: true,
-        googleOAuthEnabled: false,
-        singleTenant: true,
-        singleBranch: true,
-        storeInitialized: storeStatus.storeInitialized,
-        storeName: storeStatus.storeName,
-      });
-    }
-
     const ctx = await requireWorkspaceContext();
     return NextResponse.json({
       authenticated: true,

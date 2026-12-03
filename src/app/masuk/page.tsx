@@ -25,6 +25,7 @@ function MasukContent() {
   const resetToken = searchParams.get("token") || "";
   const {
     authenticated,
+    hydrateSession,
     refreshSession,
     loading,
     storeInitialized,
@@ -44,6 +45,10 @@ function MasukContent() {
     searchParams.get("error")
   );
   const [infoMsg, setInfoMsg] = useState<string | null>(null);
+
+  useEffect(() => {
+    router.prefetch("/");
+  }, [router]);
 
   useEffect(() => {
     if (!loading && authenticated) {
@@ -149,8 +154,31 @@ function MasukContent() {
             bootErr.error || "Gagal menghubungkan akun ke inventaris toko."
           );
         }
+        const bootData = (await bootRes.json().catch(() => null)) as {
+          user?: { id: string; google_sub: string; email: string; name: string; avatar: string };
+          integration?: {
+            id: string;
+            user_id: string;
+            provider: string;
+            spreadsheet_id: string;
+            spreadsheet_name: string;
+            storage_mode: "neon_postgres" | "google_sheets" | "demo_d1";
+            last_synced_at: string | null;
+          };
+        } | null;
+
+        if (bootData?.user) {
+          hydrateSession({
+            user: bootData.user,
+            integration: bootData.integration ?? null,
+          });
+        } else {
+          await refreshSession();
+        }
+        router.replace("/?setup=success");
+        return;
       } else {
-        const { error } = await authClient.signIn.email({
+        const { data: signInData, error } = await authClient.signIn.email({
           email: cleanEmail,
           password,
         });
@@ -159,10 +187,29 @@ function MasukContent() {
             error.message || "Email atau password tidak valid."
           );
         }
-      }
 
-      await refreshSession();
-      router.replace(mode === "signup" ? "/?setup=success" : "/");
+        const signedUser = (
+          signInData as { user?: { id?: string; email?: string; name?: string | null; image?: string | null } } | null
+        )?.user;
+
+        if (signedUser?.id && signedUser?.email) {
+          hydrateSession({
+            user: {
+              id: signedUser.id,
+              google_sub: signedUser.id,
+              email: signedUser.email,
+              name: signedUser.name || signedUser.email,
+              avatar: signedUser.image || "",
+            },
+          });
+          // Sync integration metadata in the background while navigating to dashboard
+          void refreshSession();
+        } else {
+          await refreshSession();
+        }
+        router.replace("/");
+        return;
+      }
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "Autentikasi gagal.");
     } finally {
