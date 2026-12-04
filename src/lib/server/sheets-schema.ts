@@ -26,6 +26,7 @@ export const WORKSHEET_HEADERS: Record<WorksheetName, string[]> = {
     "category_id",
     "brand",
     "model",
+    "condition",
     "specifications",
     "unit_id",
     "minimum_stock",
@@ -304,6 +305,7 @@ export function seedSampleComputerInventory(workbook: WorkbookData, actorEmail: 
       category_id: findCat("Laptop"),
       brand: "ASUS",
       model: "FA506NF-R525B6T",
+      condition: "Baru",
       specifications: JSON.stringify({
         processor: "AMD Ryzen 5 7535HS",
         ram: "16GB DDR5 4800MHz",
@@ -332,6 +334,7 @@ export function seedSampleComputerInventory(workbook: WorkbookData, actorEmail: 
       category_id: findCat("SSD"),
       brand: "Kingston",
       model: "SNV2S/1000G",
+      condition: "Baru",
       specifications: JSON.stringify({
         storage: "1TB M.2 2280 NVMe PCIe Gen 4x4",
         connectivity: "Read up to 3500 MB/s",
@@ -356,6 +359,7 @@ export function seedSampleComputerInventory(workbook: WorkbookData, actorEmail: 
       category_id: findCat("RAM"),
       brand: "Corsair",
       model: "CMK16GX4M2E3200C16",
+      condition: "Baru",
       specifications: JSON.stringify({
         ram: "16GB (2x8GB) DDR4 3200MHz CL16",
       }),
@@ -379,6 +383,7 @@ export function seedSampleComputerInventory(workbook: WorkbookData, actorEmail: 
       category_id: findCat("VGA / Graphics Card"),
       brand: "MSI",
       model: "RTX 4060 VENTUS 2X 8G OC",
+      condition: "Baru",
       specifications: JSON.stringify({
         gpu: "NVIDIA GeForce RTX 4060 8GB GDDR6",
         connectivity: "3x DisplayPort 1.4a, 1x HDMI 2.1a",
@@ -403,6 +408,7 @@ export function seedSampleComputerInventory(workbook: WorkbookData, actorEmail: 
       category_id: findCat("Monitor"),
       brand: "LG",
       model: "24MP400-B",
+      condition: "Baru",
       specifications: JSON.stringify({
         screen: "23.8\" FHD (1920x1080) IPS 75Hz",
         connectivity: "HDMI, D-Sub (VGA)",
@@ -427,6 +433,7 @@ export function seedSampleComputerInventory(workbook: WorkbookData, actorEmail: 
       category_id: findCat("Mouse"),
       brand: "Logitech",
       model: "910-005802",
+      condition: "Baru",
       specifications: JSON.stringify({
         connectivity: "USB Kabel 2.1m, 8000 DPI",
       }),

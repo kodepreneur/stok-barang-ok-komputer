@@ -8,9 +8,12 @@ import { ProductImage } from "@/components/ProductImage";
 import { useWorkspace } from "@/components/WorkspaceProvider";
 import {
   CategoryRecord,
+  PRODUCT_CONDITIONS,
+  ProductCondition,
   ProductRecord,
   ProductSpecifications,
   UnitRecord,
+  normalizeProductCondition,
 } from "@/lib/types/inventory";
 
 interface ProductFormProps {
@@ -59,6 +62,9 @@ export function ProductForm({
   );
   const [brand, setBrand] = useState(initial?.brand ?? "");
   const [model, setModel] = useState(initial?.model ?? "");
+  const [condition, setCondition] = useState<ProductCondition>(
+    normalizeProductCondition(initial?.condition)
+  );
   const [minimumStock, setMinimumStock] = useState(
     String(initial?.minimum_stock ?? defaultMinStock)
   );
@@ -161,6 +167,7 @@ export function ProductForm({
           unit_id: unitId,
           brand: brand.trim(),
           model: model.trim(),
+          condition,
           specifications:
             Object.keys(specsObj).length > 0 ? JSON.stringify(specsObj) : "",
           minimum_stock: minStockNum,
@@ -344,20 +351,55 @@ export function ProductForm({
             />
           </div>
 
-          <div>
-            <label htmlFor="prod-min-stock" className="block text-xs font-semibold text-slate-700">
-              Stok Minimum <span className="text-red-600">*</span>
-            </label>
-            <input
-              id="prod-min-stock"
-              type="text"
-              inputMode="numeric"
-              pattern="[0-9]*"
-              required
-              value={minimumStock}
-              onChange={(e) => setMinimumStock(e.target.value.replace(/[^0-9]/g, ""))}
-              className="touch-target mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm text-slate-900 tabular-nums"
-            />
+          <div className="grid gap-4 sm:col-span-2 sm:grid-cols-3">
+            <div>
+              <label htmlFor="prod-condition" className="block text-xs font-semibold text-slate-700">
+                Kondisi Barang <span className="text-red-600">*</span>
+              </label>
+              <select
+                id="prod-condition"
+                value={condition}
+                onChange={(e) => setCondition(e.target.value as ProductCondition)}
+                className="touch-target mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm text-slate-900"
+              >
+                {PRODUCT_CONDITIONS.map((opt) => (
+                  <option key={opt} value={opt}>
+                    {opt}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label htmlFor="prod-min-stock" className="block text-xs font-semibold text-slate-700">
+                Stok Minimum <span className="text-red-600">*</span>
+              </label>
+              <input
+                id="prod-min-stock"
+                type="text"
+                inputMode="numeric"
+                pattern="[0-9]*"
+                required
+                value={minimumStock}
+                onChange={(e) => setMinimumStock(e.target.value.replace(/[^0-9]/g, ""))}
+                className="touch-target mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm text-slate-900 tabular-nums"
+              />
+            </div>
+
+            <div>
+              <label htmlFor="prod-status" className="block text-xs font-semibold text-slate-700">
+                Status Barang
+              </label>
+              <select
+                id="prod-status"
+                value={status}
+                onChange={(e) => setStatus(e.target.value as "Active" | "Inactive")}
+                className="touch-target mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm text-slate-900"
+              >
+                <option value="Active">Aktif</option>
+                <option value="Inactive">Nonaktif</option>
+              </select>
+            </div>
           </div>
 
           <div>
@@ -383,24 +425,9 @@ export function ProductForm({
               type="text"
               value={warrantyPeriod}
               onChange={(e) => setWarrantyPeriod(e.target.value)}
-              placeholder="Contoh: 2 Tahun Garansi Resmi"
+              placeholder="Contoh: 2 Tahun Garansi Resmi / 1 Bulan Toko"
               className="touch-target mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm text-slate-900"
             />
-          </div>
-
-          <div>
-            <label htmlFor="prod-status" className="block text-xs font-semibold text-slate-700">
-              Status Barang
-            </label>
-            <select
-              id="prod-status"
-              value={status}
-              onChange={(e) => setStatus(e.target.value as "Active" | "Inactive")}
-              className="touch-target mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm text-slate-900"
-            >
-              <option value="Active">Aktif</option>
-              <option value="Inactive">Nonaktif</option>
-            </select>
           </div>
 
           <div className="sm:col-span-2">

@@ -14,6 +14,7 @@ export async function GET(request: NextRequest) {
     const { workbook, integration } = await readWorkspaceWorkbook();
     const search = (request.nextUrl.searchParams.get("q") || "").trim().toLowerCase();
     const categoryId = request.nextUrl.searchParams.get("category_id") || "";
+    const conditionFilter = request.nextUrl.searchParams.get("condition") || "";
     const stockFilter = request.nextUrl.searchParams.get("stock_status") || "";
     const statusFilter = request.nextUrl.searchParams.get("status") || "";
 
@@ -32,6 +33,10 @@ export async function GET(request: NextRequest) {
 
     if (categoryId) {
       products = products.filter((p) => p.category_id === categoryId);
+    }
+
+    if (conditionFilter === "Baru" || conditionFilter === "Second") {
+      products = products.filter((p) => p.condition === conditionFilter);
     }
 
     if (stockFilter === "low") {

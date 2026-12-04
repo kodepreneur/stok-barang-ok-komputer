@@ -239,7 +239,7 @@ function MasukContent() {
             <BrandLogo className="h-12 w-auto object-contain sm:h-14" />
             <h1 className="sr-only">OK Computer — Toko Komputer, Laptop &amp; Aksesoris</h1>
             <p className="mt-3 text-[13px] leading-snug font-medium text-blue-100">
-              Sistem manajemen stok toko komputer tunggal (1 cabang)
+              Sistem manajemen stok toko komputer
             </p>
           </div>
 
@@ -290,8 +290,8 @@ function MasukContent() {
                   {mode === "signin"
                     ? `Masuk untuk mengelola inventaris ${activeStoreName}.`
                     : storeInitialized
-                    ? `Buat akun staf/admin untuk mengelola inventaris ${activeStoreName}.`
-                    : "Inisialisasi awal inventaris toko komputer tunggal di Postgres."}
+                      ? `Buat akun staf/admin untuk mengelola inventaris ${activeStoreName}.`
+                      : "Inisialisasi awal inventaris toko komputer tunggal di Postgres."}
                 </p>
               </div>
             )}
@@ -546,12 +546,12 @@ function MasukContent() {
                   {submitting
                     ? "Memproses..."
                     : mode === "reset"
-                    ? "Simpan Password Baru"
-                    : mode === "forgot"
-                    ? "Kirim Tautan Reset"
-                    : mode === "signup"
-                    ? "Daftar & Masuk"
-                    : "Masuk"}
+                      ? "Simpan Password Baru"
+                      : mode === "forgot"
+                        ? "Kirim Tautan Reset"
+                        : mode === "signup"
+                          ? "Daftar & Masuk"
+                          : "Masuk"}
                 </span>
               </button>
             </form>

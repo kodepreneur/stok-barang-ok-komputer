@@ -16,6 +16,19 @@ export type WorksheetName =
   | "BACKUP_LOGS";
 
 export type ProductStatus = "Active" | "Inactive";
+export const PRODUCT_CONDITIONS = ["Baru", "Second"] as const;
+export type ProductCondition = (typeof PRODUCT_CONDITIONS)[number];
+
+export function normalizeProductCondition(
+  raw: unknown,
+  fallback: ProductCondition = "Baru"
+): ProductCondition {
+  const val = String(raw ?? "").trim().toLowerCase();
+  if (val === "second" || val === "bekas" || val === "used") return "Second";
+  if (val === "baru" || val === "new") return "Baru";
+  return fallback;
+}
+
 export type SerialStatus = "IN_STOCK" | "SOLD_OR_ISSUED" | "RETURNED";
 export type OutgoingType =
   | "Penjualan"
@@ -87,6 +100,7 @@ export interface ProductRecord {
   category_id: string;
   brand: string;
   model: string;
+  condition: ProductCondition;
   specifications: string; // JSON string or human text
   unit_id: string;
   minimum_stock: number;

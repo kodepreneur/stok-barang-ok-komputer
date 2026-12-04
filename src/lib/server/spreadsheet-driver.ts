@@ -29,6 +29,7 @@ import {
   WorkbookData,
   WorkspaceConfig,
   WorksheetName,
+  normalizeProductCondition,
 } from "@/lib/types/inventory";
 
 type CellValue = string | number | boolean;
@@ -175,6 +176,7 @@ export function sheetMapToWorkbook(
     category_id: r.category_id,
     brand: r.brand,
     model: r.model,
+    condition: normalizeProductCondition(r.condition),
     specifications: r.specifications,
     unit_id: r.unit_id,
     minimum_stock: toNum(r.minimum_stock, 0),

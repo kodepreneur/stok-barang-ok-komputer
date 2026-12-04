@@ -32,6 +32,7 @@ export async function GET(
           ...item,
           product_name: p?.name ?? "Barang",
           product_sku: p?.sku ?? "-",
+          product_condition: p?.condition ?? "Baru",
           category_name: p ? categoryMap.get(p.category_id) ?? "-" : "-",
           unit_name: p ? unitMap.get(p.unit_id) ?? "Pcs" : "Pcs",
           track_serial_number: p?.track_serial_number ?? false,

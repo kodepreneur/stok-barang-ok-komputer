@@ -18,6 +18,7 @@ import {
   WorkbookData,
   WorkspaceConfig,
   WorksheetName,
+  normalizeProductCondition,
 } from "@/lib/types/inventory";
 
 type Queryable = Pool | PoolClient;
@@ -137,6 +138,7 @@ export async function readWorkbookFromPostgres(
     category_id: toStr(r.category_id),
     brand: toStr(r.brand),
     model: toStr(r.model),
+    condition: normalizeProductCondition(r.condition),
     specifications: toStr(r.specifications),
     unit_id: toStr(r.unit_id),
     minimum_stock: toNum(r.minimum_stock, 0),
@@ -413,6 +415,7 @@ export async function readDashboardWorkbookFromPostgres(
     category_id: toStr(r.category_id),
     brand: toStr(r.brand),
     model: toStr(r.model),
+    condition: normalizeProductCondition(r.condition),
     specifications: toStr(r.specifications),
     unit_id: toStr(r.unit_id),
     minimum_stock: toNum(r.minimum_stock, 0),
@@ -651,6 +654,7 @@ export async function writeWorkbookToPostgresClient(
         "category_id",
         "brand",
         "model",
+        "condition",
         "specifications",
         "unit_id",
         "minimum_stock",
@@ -664,7 +668,7 @@ export async function writeWorkbookToPostgresClient(
         "updated_at",
         "deleted_at",
       ],
-      "id TEXT, sku TEXT, barcode TEXT, name TEXT, category_id TEXT, brand TEXT, model TEXT, specifications TEXT, unit_id TEXT, minimum_stock INTEGER, storage_location TEXT, track_serial_number BOOLEAN, warranty_period TEXT, image_url TEXT, description TEXT, status TEXT, created_at TEXT, updated_at TEXT, deleted_at TEXT",
+      "id TEXT, sku TEXT, barcode TEXT, name TEXT, category_id TEXT, brand TEXT, model TEXT, condition TEXT, specifications TEXT, unit_id TEXT, minimum_stock INTEGER, storage_location TEXT, track_serial_number BOOLEAN, warranty_period TEXT, image_url TEXT, description TEXT, status TEXT, created_at TEXT, updated_at TEXT, deleted_at TEXT",
       workbook.products
     );
   }

@@ -6,6 +6,7 @@ import { Camera, Plus, Trash2 } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { BarcodeScannerModal } from "@/components/BarcodeScannerModal";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
+import { ProductConditionBadge } from "@/components/ProductConditionBadge";
 import { useWorkspace } from "@/components/WorkspaceProvider";
 import { ProductWithStock } from "@/lib/types/inventory";
 
@@ -330,9 +331,12 @@ export default function TambahBarangMasukPage() {
                 className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-left hover:border-blue-300 hover:bg-blue-50/50"
               >
                 <div className="min-w-0">
-                  <p className="truncate text-xs font-semibold text-slate-900">
-                    {p.name}
-                  </p>
+                  <div className="flex items-center gap-1.5">
+                    <p className="truncate text-xs font-semibold text-slate-900">
+                      {p.name}
+                    </p>
+                    <ProductConditionBadge condition={p.condition} className="shrink-0" />
+                  </div>
                   <p className="text-[11px] text-slate-500">
                     {p.sku} · Stok saat ini:{" "}
                     <strong className="tabular-nums">
@@ -376,9 +380,12 @@ export default function TambahBarangMasukPage() {
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div>
-                      <p className="text-sm font-bold text-slate-900">
-                        {prod?.name ?? "Barang"}
-                      </p>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <p className="text-sm font-bold text-slate-900">
+                          {prod?.name ?? "Barang"}
+                        </p>
+                        {prod && <ProductConditionBadge condition={prod.condition} />}
+                      </div>
                       <p className="text-xs text-slate-500">
                         {prod?.sku} · Stok tersedia:{" "}
                         <strong className="tabular-nums">

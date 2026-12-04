@@ -128,6 +128,7 @@ const SCHEMA_STATEMENTS = [
     category_id TEXT NOT NULL,
     brand TEXT NOT NULL DEFAULT '',
     model TEXT NOT NULL DEFAULT '',
+    condition TEXT NOT NULL DEFAULT 'Baru',
     specifications TEXT NOT NULL DEFAULT '',
     unit_id TEXT NOT NULL,
     minimum_stock INTEGER NOT NULL DEFAULT 0,
@@ -382,7 +383,13 @@ const REQUIRED_SCHEMA_TABLES = [
 
 const SCHEMA_READY_SQL = `SELECT (${REQUIRED_SCHEMA_TABLES.map(
   (t) => `to_regclass('public.${t}') IS NOT NULL`
-).join(" AND ")}) AS ready`;
+).join(" AND ")} AND EXISTS (
+  SELECT 1
+  FROM information_schema.columns
+  WHERE table_schema = 'public'
+    AND table_name = 'products'
+    AND column_name = 'condition'
+)) AS ready`;
 
 async function ensurePostgresSchema(pool: Pool): Promise<void> {
   if (globalForDb.__stokSchemaPromise) {
@@ -400,7 +407,10 @@ async function ensurePostgresSchema(pool: Pool): Promise<void> {
 
     const ddlPool = new Pool({ connectionString: migrationUrl, max: 1 });
     try {
-      await ddlPool.query(SCHEMA_STATEMENTS.join(";\n"));
+      await ddlPool.query([
+        ...SCHEMA_STATEMENTS,
+        `ALTER TABLE products ADD COLUMN IF NOT EXISTS condition TEXT NOT NULL DEFAULT 'Baru'`,
+      ].join(";\n"));
     } finally {
       await ddlPool.end();
     }

@@ -6,13 +6,15 @@ import { useParams } from "next/navigation";
 import { ArrowLeft, CheckCircle2, Save } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
+import { ProductConditionBadge } from "@/components/ProductConditionBadge";
 import { useWorkspace } from "@/components/WorkspaceProvider";
 import { formatDateId, formatDateTimeId, formatNumber } from "@/lib/client/format";
-import { StockOpnameItemRecord, StockOpnameRecord } from "@/lib/types/inventory";
+import { ProductCondition, StockOpnameItemRecord, StockOpnameRecord } from "@/lib/types/inventory";
 
 interface OpnameItemView extends StockOpnameItemRecord {
   product_name: string;
   product_sku: string;
+  product_condition?: ProductCondition;
   category_name: string;
   unit_name: string;
   track_serial_number: boolean;
@@ -264,9 +266,12 @@ export default function DetailStokOpnamePage() {
                 >
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div>
-                      <p className="text-sm font-bold text-slate-900">
-                        {item.product_name}
-                      </p>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <p className="text-sm font-bold text-slate-900">
+                          {item.product_name}
+                        </p>
+                        <ProductConditionBadge condition={item.product_condition} />
+                      </div>
                       <p className="text-xs text-slate-500">
                         {item.product_sku} · {item.category_name} · Tanggal opname{" "}
                         {formatDateId(opname.opname_date)}

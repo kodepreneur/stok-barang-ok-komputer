@@ -2,6 +2,7 @@ import { SCHEMA_VERSION, createInitialWorkbook } from "@/lib/server/sheets-schem
 import {
   JsonBackupPayload,
   OutgoingType,
+  ProductCondition,
   ProductRecord,
   ProductSerialRecord,
   ProductWithStock,
@@ -13,6 +14,7 @@ import {
   StockOutItemRecord,
   StockOutRecord,
   WorkbookData,
+  normalizeProductCondition,
 } from "@/lib/types/inventory";
 
 export class DomainError extends Error {
@@ -57,6 +59,7 @@ export function computeProductBalances(workbook: WorkbookData): ProductWithStock
     const current_stock = balanceMap.get(p.id) ?? 0;
     return {
       ...p,
+      condition: normalizeProductCondition(p.condition),
       current_stock,
       stock_status: getStockStatus(current_stock, p.minimum_stock),
       category_name: categoryMap.get(p.category_id) ?? "Lainnya",
@@ -122,6 +125,21 @@ export function appendAuditLog(
   }
 }
 
+function parseProductConditionInput(
+  raw: unknown,
+  fallback: ProductCondition
+): ProductCondition {
+  if (raw === undefined || raw === null || String(raw).trim() === "") {
+    return fallback;
+  }
+  const normalized = String(raw).trim().toLowerCase();
+  if (normalized === "baru" || normalized === "new") return "Baru";
+  if (normalized === "second" || normalized === "bekas" || normalized === "used") {
+    return "Second";
+  }
+  throw new DomainError("Kondisi barang harus Baru atau Second.");
+}
+
 export function upsertProduct(
   workbook: WorkbookData,
   input: Partial<ProductRecord> & { id?: string },
@@ -157,14 +175,20 @@ export function upsertProduct(
   if (input.id) {
     const idx = workbook.products.findIndex((p) => p.id === input.id && !p.deleted_at);
     if (idx === -1) throw new DomainError("Barang tidak ditemukan.", 404);
+    const existing = workbook.products[idx];
+    const condition = parseProductConditionInput(
+      input.condition,
+      normalizeProductCondition(existing.condition)
+    );
     const updated: ProductRecord = {
-      ...workbook.products[idx],
+      ...existing,
       sku,
-      barcode: String(input.barcode ?? workbook.products[idx].barcode).trim(),
+      barcode: String(input.barcode ?? existing.barcode).trim(),
       name,
       category_id: categoryId,
       brand: String(input.brand ?? "").trim(),
       model: String(input.model ?? "").trim(),
+      condition,
       specifications: String(input.specifications ?? ""),
       unit_id: unitId,
       minimum_stock: minStock,
@@ -181,12 +205,13 @@ export function upsertProduct(
       action: "PRODUCT_UPDATE",
       entity_type: "PRODUCT",
       entity_id: updated.id,
-      summary: `Memperbarui barang ${updated.sku} - ${updated.name}`,
+      summary: `Memperbarui barang ${updated.sku} - ${updated.name} (${updated.condition})`,
       actor_email: actorEmail,
     });
     return updated;
   }
 
+  const condition = parseProductConditionInput(input.condition, "Baru");
   const created: ProductRecord = {
     id: crypto.randomUUID(),
     sku,
@@ -195,6 +220,7 @@ export function upsertProduct(
     category_id: categoryId,
     brand: String(input.brand ?? "").trim(),
     model: String(input.model ?? "").trim(),
+    condition,
     specifications: String(input.specifications ?? ""),
     unit_id: unitId,
     minimum_stock: minStock,
@@ -213,7 +239,7 @@ export function upsertProduct(
     action: "PRODUCT_CREATE",
     entity_type: "PRODUCT",
     entity_id: created.id,
-    summary: `Menambahkan barang baru ${created.sku} - ${created.name}`,
+    summary: `Menambahkan barang baru ${created.sku} - ${created.name} (${created.condition})`,
     actor_email: actorEmail,
   });
   return created;
@@ -1194,7 +1220,10 @@ export function applyBackupRestore(
     },
     categories: backupPayload.data.categories,
     units: backupPayload.data.units,
-    products: backupPayload.data.products,
+    products: backupPayload.data.products.map((p) => ({
+      ...p,
+      condition: normalizeProductCondition(p.condition),
+    })),
     product_serials: backupPayload.data.product_serials,
     stock_in: backupPayload.data.stock_in,
     stock_in_items: backupPayload.data.stock_in_items,

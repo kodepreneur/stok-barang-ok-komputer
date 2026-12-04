@@ -6,10 +6,11 @@ import { useSearchParams } from "next/navigation";
 import { Camera, Plus, Search } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { BarcodeScannerModal } from "@/components/BarcodeScannerModal";
+import { ProductConditionBadge } from "@/components/ProductConditionBadge";
 import { ProductImage } from "@/components/ProductImage";
 import { useWorkspace } from "@/components/WorkspaceProvider";
 import { formatNumber } from "@/lib/client/format";
-import { CategoryRecord, ProductWithStock } from "@/lib/types/inventory";
+import { CategoryRecord, PRODUCT_CONDITIONS, ProductWithStock } from "@/lib/types/inventory";
 
 function BarangContent() {
   const searchParams = useSearchParams();
@@ -17,6 +18,7 @@ function BarangContent() {
 
   const [query, setQuery] = useState("");
   const [categoryId, setCategoryId] = useState("");
+  const [condition, setCondition] = useState("");
   const [stockStatus, setStockStatus] = useState(
     searchParams.get("stock_status") || ""
   );
@@ -33,6 +35,7 @@ function BarangContent() {
       const qs = new URLSearchParams();
       if (query.trim()) qs.set("q", query.trim());
       if (categoryId) qs.set("category_id", categoryId);
+      if (condition) qs.set("condition", condition);
       if (stockStatus) qs.set("stock_status", stockStatus);
 
       const res = await fetch(`/api/products?${qs.toString()}`, {
@@ -52,7 +55,7 @@ function BarangContent() {
     } finally {
       setLoading(false);
     }
-  }, [authenticated, query, categoryId, stockStatus, setSyncing, setSynced, setSyncFailed]);
+  }, [authenticated, query, categoryId, condition, stockStatus, setSyncing, setSynced, setSyncFailed]);
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -78,7 +81,7 @@ function BarangContent() {
     >
       {/* Search & Filters */}
       <search className="mb-5 rounded-2xl border border-slate-200 bg-white p-4">
-        <div className="grid gap-3 md:grid-cols-[1.5fr_1fr_1fr]">
+        <div className="grid gap-3 md:grid-cols-[1.5fr_1fr_1fr_1fr]">
           <div className="flex gap-2">
             <div className="relative flex-1">
               <Search
@@ -122,6 +125,25 @@ function BarangContent() {
               {categories.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.name}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div>
+            <label htmlFor="filter-kondisi" className="sr-only">
+              Filter kondisi barang
+            </label>
+            <select
+              id="filter-kondisi"
+              value={condition}
+              onChange={(e) => setCondition(e.target.value)}
+              className="touch-target w-full rounded-xl border border-slate-300 bg-white px-3 text-sm text-slate-900"
+            >
+              <option value="">Semua Kondisi</option>
+              {PRODUCT_CONDITIONS.map((opt) => (
+                <option key={opt} value={opt}>
+                  {opt}
                 </option>
               ))}
             </select>
@@ -209,6 +231,7 @@ function BarangContent() {
                           </p>
                           <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-slate-500">
                             <span className="font-mono">{p.sku}</span>
+                            <ProductConditionBadge condition={p.condition} />
                             {p.track_serial_number && (
                               <span className="rounded bg-blue-50 px-1.5 py-0.5 text-[11px] font-medium text-[#2563EB]">
                                 Serial ({p.active_serial_count})

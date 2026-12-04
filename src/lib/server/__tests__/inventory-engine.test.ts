@@ -330,3 +330,106 @@ test("Single-tenant single-branch shared store workspace & spreadsheet ID extrac
   assert.ok(sharedWb);
   assert.equal(sharedWb.products.length, 6);
 });
+
+test("Product condition attribute (Baru / Second) validation, update, and legacy backup restore", () => {
+  const wb = createInitialWorkbook({
+    ownerEmail: "owner@toko.id",
+    ownerSub: "sub-cond",
+    withSampleData: false,
+  });
+
+  const catId = wb.categories[0].id;
+  const unitId = wb.units[0].id;
+
+  // Defaults to "Baru" when omitted
+  const newItem = upsertProduct(
+    wb,
+    {
+      sku: "SSD-NEW-01",
+      name: "SSD NVMe 512GB",
+      category_id: catId,
+      unit_id: unitId,
+    },
+    "owner@toko.id"
+  );
+  assert.equal(newItem.condition, "Baru");
+
+  // Create Second item
+  const secondItem = upsertProduct(
+    wb,
+    {
+      sku: "SSD-SEC-01",
+      name: "SSD NVMe 512GB",
+      category_id: catId,
+      unit_id: unitId,
+      condition: "Second",
+    },
+    "owner@toko.id"
+  );
+  assert.equal(secondItem.condition, "Second");
+
+  // Invalid condition rejected
+  assert.throws(
+    () =>
+      upsertProduct(
+        wb,
+        {
+          sku: "SSD-INV-01",
+          name: "Invalid",
+          category_id: catId,
+          unit_id: unitId,
+          condition: "Rusak" as unknown as "Baru",
+        },
+        "owner@toko.id"
+      ),
+    DomainError
+  );
+
+  // Update keeps existing condition when omitted, and updates when provided
+  const preserved = upsertProduct(
+    wb,
+    {
+      id: secondItem.id,
+      sku: "SSD-SEC-01",
+      name: "SSD NVMe 512GB Copotan",
+      category_id: catId,
+      unit_id: unitId,
+    },
+    "owner@toko.id"
+  );
+  assert.equal(preserved.condition, "Second");
+
+  const flipped = upsertProduct(
+    wb,
+    {
+      id: newItem.id,
+      sku: "SSD-NEW-01",
+      name: "SSD NVMe 512GB Ex-Display",
+      category_id: catId,
+      unit_id: unitId,
+      condition: "Second",
+    },
+    "owner@toko.id"
+  );
+  assert.equal(flipped.condition, "Second");
+
+  const balances = computeProductBalances(wb);
+  assert.equal(balances.find((p) => p.id === secondItem.id)?.condition, "Second");
+
+  // Legacy backup missing `condition` restores safely defaulting to "Baru"
+  const legacyBackup = buildJsonBackup(wb);
+  legacyBackup.data.products = legacyBackup.data.products.map((p) => {
+    const copy = { ...p } as Record<string, unknown>;
+    delete copy.condition;
+    return copy as unknown as typeof p;
+  });
+
+  const { restoredWorkbook } = applyBackupRestore(
+    wb,
+    legacyBackup,
+    { fileName: "legacy-backup.json" },
+    "owner@toko.id",
+    "sub-cond"
+  );
+  assert.ok(restoredWorkbook.products.every((p) => p.condition === "Baru"));
+});

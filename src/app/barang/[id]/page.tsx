@@ -6,6 +6,7 @@ import { useParams, useRouter } from "next/navigation";
 import { ArrowLeft, Edit, Trash2 } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
+import { ProductConditionBadge } from "@/components/ProductConditionBadge";
 import { ProductImage } from "@/components/ProductImage";
 import { useWorkspace } from "@/components/WorkspaceProvider";
 import {
@@ -90,7 +91,7 @@ export default function DetailBarangPage() {
   return (
     <AppShell
       title={product ? product.name : "Detail Barang"}
-      subtitle={product ? `${product.sku} · ${product.category_name}` : ""}
+      subtitle={product ? `${product.sku} · ${product.category_name} · Kondisi: ${product.condition}` : ""}
       onRetrySync={loadDetail}
       headerAction={
         product && (
@@ -177,9 +178,12 @@ export default function DetailBarangPage() {
                   className="h-14 w-14 shrink-0 rounded-xl border border-slate-200 bg-white object-cover"
                 />
                 <div className="min-w-0">
-                  <p className="text-sm font-semibold text-slate-900">
-                    {[product.brand, product.model].filter(Boolean).join(" · ") || "-"}
-                  </p>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <p className="text-sm font-semibold text-slate-900">
+                      {[product.brand, product.model].filter(Boolean).join(" · ") || "-"}
+                    </p>
+                    <ProductConditionBadge condition={product.condition} />
+                  </div>
                   <p className="mt-1 font-mono text-xs text-slate-500">
                     Barcode: {product.barcode || "-"}
                   </p>
