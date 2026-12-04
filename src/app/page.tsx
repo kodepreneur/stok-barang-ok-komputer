@@ -82,7 +82,7 @@ function DashboardContent() {
     if (searchParams.get("setup") === "success") {
       showToast(
         "success",
-        "Inventaris toko tunggal berhasil disiapkan di Neon Postgres."
+        "Inventaris toko berhasil disiapkan di Neon Postgres."
       );
     }
   }, [searchParams, showToast]);
@@ -381,11 +381,10 @@ function DashboardContent() {
                         </div>
                         <div className="flex shrink-0 items-center gap-2">
                           <span
-                            className={`rounded-full px-3 py-1 text-xs font-bold tabular-nums ${
-                              item.stock_status === "Stok Habis"
+                            className={`rounded-full px-3 py-1 text-xs font-bold tabular-nums ${item.stock_status === "Stok Habis"
                                 ? "bg-[#FEECEC] text-[#C92A2A]"
                                 : "bg-[#FFF3DC] text-[#A96400]"
-                            }`}
+                              }`}
                           >
                             Stok: {formatNumber(item.current_stock)}{" "}
                             {item.unit_name.toLowerCase()}
@@ -417,22 +416,20 @@ function DashboardContent() {
                     <button
                       type="button"
                       onClick={() => setPeriod("7d")}
-                      className={`rounded-md px-2.5 py-1 transition-colors ${
-                        period === "7d"
+                      className={`rounded-md px-2.5 py-1 transition-colors ${period === "7d"
                           ? "bg-white text-[#1562D8] shadow-xs"
                           : "text-slate-600 hover:text-slate-900"
-                      }`}
+                        }`}
                     >
                       7 Hari
                     </button>
                     <button
                       type="button"
                       onClick={() => setPeriod("this_month")}
-                      className={`rounded-md px-2.5 py-1 transition-colors ${
-                        period === "this_month"
+                      className={`rounded-md px-2.5 py-1 transition-colors ${period === "this_month"
                           ? "bg-white text-[#1562D8] shadow-xs"
                           : "text-slate-600 hover:text-slate-900"
-                      }`}
+                        }`}
                     >
                       Bulan Ini
                     </button>

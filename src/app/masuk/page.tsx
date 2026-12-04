@@ -4,20 +4,18 @@ import React, { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   ArrowLeft,
-  CheckCircle2,
   Eye,
   EyeOff,
   Lock,
   LogIn,
   Mail,
-  Store,
   User,
 } from "lucide-react";
 import { BrandLogo } from "@/components/BrandMark";
 import { useWorkspace } from "@/components/WorkspaceProvider";
 import { authClient } from "@/lib/auth/client";
 
-type AuthViewMode = "signin" | "signup" | "forgot" | "reset";
+type AuthViewMode = "signin" | "forgot" | "reset";
 
 function MasukContent() {
   const router = useRouter();
@@ -28,18 +26,14 @@ function MasukContent() {
     hydrateSession,
     refreshSession,
     loading,
-    storeInitialized,
     storeName: activeStoreName,
   } = useWorkspace();
 
   const [mode, setMode] = useState<AuthViewMode>(resetToken ? "reset" : "signin");
-  const [name, setName] = useState("");
-  const [storeName, setStoreName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
-  const [withSampleData, setWithSampleData] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(
     searchParams.get("error")
@@ -124,92 +118,42 @@ function MasukContent() {
         throw new Error("Masukkan password Anda.");
       }
 
-      if (mode === "signup") {
-        const cleanName = name.trim() || cleanEmail.split("@")[0];
-        if (password.length < 8) {
-          throw new Error("Password minimal 8 karakter.");
-        }
-        const { error } = await authClient.signUp.email({
-          email: cleanEmail,
-          password,
-          name: cleanName,
-        });
-        if (error) {
-          throw new Error(error.message || "Pendaftaran akun gagal.");
-        }
-
-        const bootRes = await fetch("/api/auth/bootstrap", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            storeName: !storeInitialized ? storeName.trim() || undefined : undefined,
-            withSampleData: !storeInitialized ? withSampleData : false,
-          }),
-        });
-        if (!bootRes.ok) {
-          const bootErr = (await bootRes.json().catch(() => ({}))) as {
-            error?: string;
-          };
-          throw new Error(
-            bootErr.error || "Gagal menghubungkan akun ke inventaris toko."
-          );
-        }
-        const bootData = (await bootRes.json().catch(() => null)) as {
-          user?: { id: string; google_sub: string; email: string; name: string; avatar: string };
-          integration?: {
-            id: string;
-            user_id: string;
-            provider: string;
-            spreadsheet_id: string;
-            spreadsheet_name: string;
-            storage_mode: "neon_postgres" | "google_sheets" | "demo_d1";
-            last_synced_at: string | null;
-          };
-        } | null;
-
-        if (bootData?.user) {
-          hydrateSession({
-            user: bootData.user,
-            integration: bootData.integration ?? null,
-          });
-        } else {
-          await refreshSession();
-        }
-        router.replace("/?setup=success");
-        return;
-      } else {
-        const { data: signInData, error } = await authClient.signIn.email({
-          email: cleanEmail,
-          password,
-        });
-        if (error) {
-          throw new Error(
-            error.message || "Email atau password tidak valid."
-          );
-        }
-
-        const signedUser = (
-          signInData as { user?: { id?: string; email?: string; name?: string | null; image?: string | null } } | null
-        )?.user;
-
-        if (signedUser?.id && signedUser?.email) {
-          hydrateSession({
-            user: {
-              id: signedUser.id,
-              google_sub: signedUser.id,
-              email: signedUser.email,
-              name: signedUser.name || signedUser.email,
-              avatar: signedUser.image || "",
-            },
-          });
-          // Sync integration metadata in the background while navigating to dashboard
-          void refreshSession();
-        } else {
-          await refreshSession();
-        }
-        router.replace("/");
-        return;
+      const { data: signInData, error } = await authClient.signIn.email({
+        email: cleanEmail,
+        password,
+      });
+      if (error) {
+        throw new Error(error.message || "Email atau password tidak valid.");
       }
+
+      const signedUser = (
+        signInData as {
+          user?: {
+            id?: string;
+            email?: string;
+            name?: string | null;
+            image?: string | null;
+          };
+        } | null
+      )?.user;
+
+      if (signedUser?.id && signedUser?.email) {
+        hydrateSession({
+          user: {
+            id: signedUser.id,
+            google_sub: signedUser.id,
+            email: signedUser.email,
+            name: signedUser.name || signedUser.email,
+            avatar: signedUser.image || "",
+          },
+        });
+        // Sync integration metadata in the background while navigating to dashboard
+        void refreshSession();
+      } else {
+        await refreshSession();
+      }
+      router.replace("/");
+      return;
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "Autentikasi gagal.");
     } finally {
@@ -282,16 +226,10 @@ function MasukContent() {
             ) : (
               <div className="mb-5">
                 <h2 className="text-[23px] font-extrabold tracking-tight text-slate-900">
-                  {mode === "signin"
-                    ? "Masuk ke Akun Anda"
-                    : "Daftar Akun Baru"}
+                  Masuk ke Akun Anda
                 </h2>
                 <p className="mt-1 text-sm leading-relaxed text-slate-500">
-                  {mode === "signin"
-                    ? `Masuk untuk mengelola inventaris ${activeStoreName}.`
-                    : storeInitialized
-                      ? `Buat akun staf/admin untuk mengelola inventaris ${activeStoreName}.`
-                      : "Inisialisasi awal inventaris toko komputer tunggal di Postgres."}
+                  {`Masuk untuk mengelola inventaris ${activeStoreName}.`}
                 </p>
               </div>
             )}
@@ -315,76 +253,6 @@ function MasukContent() {
             )}
 
             <form onSubmit={handleSubmit} className="space-y-4">
-              {mode === "signup" && (
-                <>
-                  <div>
-                    <label
-                      htmlFor="auth-name"
-                      className="block text-[13px] font-bold text-slate-800"
-                    >
-                      {storeInitialized ? "Nama Lengkap" : "Nama Pemilik / Admin"}
-                    </label>
-                    <div className="relative mt-1.5">
-                      <User
-                        className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-slate-400"
-                        aria-hidden="true"
-                      />
-                      <input
-                        id="auth-name"
-                        name="name"
-                        type="text"
-                        required
-                        autoComplete="name"
-                        enterKeyHint="next"
-                        value={name}
-                        onChange={(e) => setName(e.target.value)}
-                        placeholder={
-                          storeInitialized
-                            ? "Masukkan nama lengkap"
-                            : "Masukkan nama pemilik atau admin"
-                        }
-                        className="touch-target h-12 w-full rounded-xl border border-slate-200 bg-white pr-3.5 pl-10 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#1562D8] focus:outline-none"
-                      />
-                    </div>
-                  </div>
-
-                  {!storeInitialized ? (
-                    <div>
-                      <label
-                        htmlFor="auth-store"
-                        className="block text-[13px] font-bold text-slate-800"
-                      >
-                        Nama Toko Komputer (Opsional)
-                      </label>
-                      <div className="relative mt-1.5">
-                        <Store
-                          className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-slate-400"
-                          aria-hidden="true"
-                        />
-                        <input
-                          id="auth-store"
-                          name="organization"
-                          type="text"
-                          enterKeyHint="next"
-                          value={storeName}
-                          onChange={(e) => setStoreName(e.target.value)}
-                          placeholder="Contoh: OK Computer"
-                          className="touch-target h-12 w-full rounded-xl border border-slate-200 bg-white pr-3.5 pl-10 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#1562D8] focus:outline-none"
-                        />
-                      </div>
-                    </div>
-                  ) : (
-                    <div className="rounded-xl border border-blue-100 bg-blue-50/70 px-3.5 py-2.5 text-xs text-slate-700">
-                      <span className="font-semibold text-[#1562D8]">
-                        Mode Toko Tunggal (1 Cabang):
-                      </span>{" "}
-                      Akun baru otomatis terhubung ke inventaris{" "}
-                      <span className="font-semibold">{activeStoreName}</span>.
-                    </div>
-                  )}
-                </>
-              )}
-
               {mode !== "reset" && (
                 <div>
                   <label
@@ -451,17 +319,15 @@ function MasukContent() {
                       name="password"
                       type={showPassword ? "text" : "password"}
                       required
-                      minLength={mode === "signup" || mode === "reset" ? 8 : 1}
+                      minLength={mode === "reset" ? 8 : 1}
                       autoComplete={
-                        mode === "signup" || mode === "reset"
-                          ? "new-password"
-                          : "current-password"
+                        mode === "reset" ? "new-password" : "current-password"
                       }
                       enterKeyHint={mode === "reset" ? "next" : "done"}
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
                       placeholder={
-                        mode === "signup" || mode === "reset"
+                        mode === "reset"
                           ? "Minimal 8 karakter"
                           : "Masukkan password"
                       }
@@ -518,30 +384,12 @@ function MasukContent() {
                 </div>
               )}
 
-              {mode === "signup" && !storeInitialized && (
-                <label className="flex items-start gap-2.5 text-xs text-slate-600">
-                  <input
-                    type="checkbox"
-                    checked={withSampleData}
-                    onChange={(e) => setWithSampleData(e.target.checked)}
-                    className="mt-0.5 h-4 w-4 rounded border-slate-300 accent-[#1562D8]"
-                  />
-                  <span>
-                    Isi inventaris awal dengan data contoh toko komputer (laptop, SSD, RAM, VGA, monitor, mouse)
-                  </span>
-                </label>
-              )}
-
               <button
                 type="submit"
                 disabled={submitting}
                 className="touch-target mt-2 flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-linear-to-r from-[#1255CC] to-[#1A6CE8] px-4 text-sm font-bold text-white shadow-sm hover:from-[#0F49B3] hover:to-[#155DC9] disabled:opacity-60"
               >
-                {mode === "signup" ? (
-                  <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
-                ) : (
-                  <LogIn className="h-4 w-4" aria-hidden="true" />
-                )}
+                <LogIn className="h-4 w-4" aria-hidden="true" />
                 <span>
                   {submitting
                     ? "Memproses..."
@@ -549,43 +397,10 @@ function MasukContent() {
                       ? "Simpan Password Baru"
                       : mode === "forgot"
                         ? "Kirim Tautan Reset"
-                        : mode === "signup"
-                          ? "Daftar & Masuk"
-                          : "Masuk"}
+                        : "Masuk"}
                 </span>
               </button>
             </form>
-          </div>
-
-          {/* Bottom Switch Mode */}
-          <div className="mt-7">
-            <div className="flex items-center gap-3 text-xs text-slate-500">
-              <div className="h-px flex-1 bg-slate-200" />
-              {mode === "signin" ? (
-                <p>
-                  Belum punya akun?{" "}
-                  <button
-                    type="button"
-                    onClick={() => switchMode("signup")}
-                    className="font-bold text-[#1562D8] hover:underline"
-                  >
-                    Daftar Akun
-                  </button>
-                </p>
-              ) : (
-                <p>
-                  Sudah punya akun?{" "}
-                  <button
-                    type="button"
-                    onClick={() => switchMode("signin")}
-                    className="font-bold text-[#1562D8] hover:underline"
-                  >
-                    Masuk Sekarang
-                  </button>
-                </p>
-              )}
-              <div className="h-px flex-1 bg-slate-200" />
-            </div>
           </div>
         </main>
 

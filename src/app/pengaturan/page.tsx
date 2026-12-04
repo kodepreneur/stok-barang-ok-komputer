@@ -240,7 +240,7 @@ export default function PengaturanPage() {
   return (
     <AppShell
       title="Pengaturan"
-      subtitle="Konfigurasi akun, status backend Neon, dan aturan inventaris toko tunggal"
+      subtitle="Konfigurasi akun, status backend Neon, dan aturan inventaris toko"
       onRetrySync={loadSettings}
     >
       {loading || !config ? (
@@ -274,12 +274,6 @@ export default function PengaturanPage() {
               </div>
 
               <dl className="mt-4 space-y-1.5 rounded-xl border border-slate-100 bg-slate-50 p-3 text-xs">
-                <div className="flex justify-between gap-2">
-                  <dt className="text-slate-500">Mode Aplikasi</dt>
-                  <dd className="font-semibold text-[#1562D8]">
-                    Toko Tunggal (1 Cabang)
-                  </dd>
-                </div>
                 <div className="flex justify-between gap-2">
                   <dt className="text-slate-500">Nama Toko</dt>
                   <dd className="font-semibold text-slate-900">
