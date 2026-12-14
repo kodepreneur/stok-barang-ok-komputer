@@ -25,7 +25,7 @@ interface WorkspaceContextValue {
     integration?: UserIntegration | null;
     storeName?: string;
   }) => void;
-  refreshSession: () => Promise<void>;
+  refreshSession: () => Promise<boolean>;
   logout: () => Promise<void>;
   toast: { type: "success" | "error" | "info"; message: string } | null;
   showToast: (type: "success" | "error" | "info", message: string) => void;
@@ -88,7 +88,7 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
     []
   );
 
-  const refreshSession = useCallback(async () => {
+  const refreshSession = useCallback(async (): Promise<boolean> => {
     try {
       const res = await fetch("/api/auth/me", { cache: "no-store" });
       const data = (await res.json()) as {
@@ -107,13 +107,16 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
         setUser(data.user);
         setIntegration(data.integration ?? null);
         setSyncState("synced");
+        return true;
       } else {
         setAuthenticated(false);
         setUser(null);
         setIntegration(null);
+        return false;
       }
     } catch {
       setAuthenticated(false);
+      return false;
     } finally {
       setLoading(false);
     }

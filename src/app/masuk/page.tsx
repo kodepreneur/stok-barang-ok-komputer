@@ -1,7 +1,7 @@
 "use client";
 
 import React, { Suspense, useEffect, useState } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import {
   ArrowLeft,
   Eye,
@@ -18,12 +18,10 @@ import { authClient } from "@/lib/auth/client";
 type AuthViewMode = "signin" | "forgot" | "reset";
 
 function MasukContent() {
-  const router = useRouter();
   const searchParams = useSearchParams();
   const resetToken = searchParams.get("token") || "";
   const {
     authenticated,
-    hydrateSession,
     refreshSession,
     loading,
     storeName: activeStoreName,
@@ -41,14 +39,10 @@ function MasukContent() {
   const [infoMsg, setInfoMsg] = useState<string | null>(null);
 
   useEffect(() => {
-    router.prefetch("/");
-  }, [router]);
-
-  useEffect(() => {
     if (!loading && authenticated) {
-      router.replace("/");
+      window.location.replace("/");
     }
-  }, [loading, authenticated, router]);
+  }, [loading, authenticated]);
 
   const switchMode = (nextMode: AuthViewMode) => {
     setMode(nextMode);
@@ -118,7 +112,7 @@ function MasukContent() {
         throw new Error("Masukkan password Anda.");
       }
 
-      const { data: signInData, error } = await authClient.signIn.email({
+      const { error } = await authClient.signIn.email({
         email: cleanEmail,
         password,
       });
@@ -126,33 +120,14 @@ function MasukContent() {
         throw new Error(error.message || "Email atau password tidak valid.");
       }
 
-      const signedUser = (
-        signInData as {
-          user?: {
-            id?: string;
-            email?: string;
-            name?: string | null;
-            image?: string | null;
-          };
-        } | null
-      )?.user;
-
-      if (signedUser?.id && signedUser?.email) {
-        hydrateSession({
-          user: {
-            id: signedUser.id,
-            google_sub: signedUser.id,
-            email: signedUser.email,
-            name: signedUser.name || signedUser.email,
-            avatar: signedUser.image || "",
-          },
-        });
-        // Sync integration metadata in the background while navigating to dashboard
-        void refreshSession();
-      } else {
-        await refreshSession();
+      const sessionReady = await refreshSession();
+      if (!sessionReady) {
+        throw new Error(
+          "Login berhasil, tetapi sesi belum aktif di browser ini. Pastikan cookie diaktifkan lalu coba lagi."
+        );
       }
-      router.replace("/");
+
+      window.location.replace("/");
       return;
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "Autentikasi gagal.");
